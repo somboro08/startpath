@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../design/design.dart';
-import '../../design/motion/motion.dart';
 
 class AppSelect<T> extends StatelessWidget {
   const AppSelect({
