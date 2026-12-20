@@ -44,7 +44,7 @@ class DesignThinkingScreen extends ConsumerStatefulWidget {
 }
 
 class _DesignThinkingScreenState extends ConsumerState<DesignThinkingScreen> {
-  String _sessionId = _uuid.v4();
+  final String _sessionId = _uuid.v4();
   int _phaseIndex = 0;
   final Map<String, TextEditingController> _ctrls = {
     for (final p in _phases) p.name: TextEditingController(),
