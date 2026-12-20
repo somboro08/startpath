@@ -1,0 +1,37 @@
+/// Shared UI components barrel.
+library;
+
+export 'buttons/app_button.dart';
+export 'buttons/app_icon_button.dart';
+export 'inputs/app_text_field.dart';
+export 'inputs/app_select.dart';
+export 'inputs/app_checkbox.dart';
+export 'inputs/app_date_picker.dart';
+export 'display/app_chip.dart';
+export 'display/status_pill.dart';
+export 'display/app_avatar.dart';
+export 'display/metric_tile.dart';
+export 'feedback/app_progress_bar.dart';
+export 'feedback/app_toast.dart';
+export 'feedback/empty_state.dart';
+export 'feedback/inline_banner.dart';
+export 'structure/app_card.dart';
+export 'structure/section_header.dart';
+export 'structure/app_tabs.dart';
+export 'structure/app_dialog.dart';
+export 'structure/app_stepper.dart';
+export 'structure/checklist_item.dart';
+export 'data/app_data_table.dart';
+export 'data/app_timeline.dart';
+export 'content/markdown_lite.dart';
+export 'content/rich_text_editor.dart';
+export 'content/command_palette.dart';
+export 'chrome/resizable_panes.dart';
+export 'chrome/app_status_bar.dart';
+export 'chrome/app_command_bar.dart';
+export 'chrome/address_bar.dart';
+export 'chrome/app_tree_view.dart';
+export 'chrome/document_tabs.dart';
+export 'chrome/app_menu_bar.dart';
+export 'chrome/split_list_detail.dart';
+export 'chrome/app_list_view.dart';

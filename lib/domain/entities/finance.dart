@@ -1,0 +1,72 @@
+import 'package:equatable/equatable.dart';
+
+import '../enums/enums.dart';
+
+class Transaction extends Equatable {
+  const Transaction({
+    required this.id,
+    required this.kind,
+    required this.amountMinor,
+    required this.currency,
+    required this.occurredAt,
+    this.stageId,
+    this.memberId,
+    this.note,
+  });
+
+  final String id;
+  final TransactionKind kind;
+  /// Amount in minor units (e.g. cents / centimes).
+  final int amountMinor;
+  final String currency;
+  final String? stageId;
+  final String? memberId;
+  final String? note;
+  final DateTime occurredAt;
+
+  @override
+  List<Object?> get props =>
+      [id, kind, amountMinor, currency, stageId, memberId, note, occurredAt];
+}
+
+class Pact extends Equatable {
+  const Pact({
+    required this.id,
+    required this.rolesAndShares,
+    required this.decisionRules,
+    required this.departureRules,
+    required this.signedBy,
+  });
+
+  final String id;
+  final String rolesAndShares;
+  final String decisionRules;
+  final String departureRules;
+  final List<String> signedBy;
+
+  @override
+  List<Object?> get props =>
+      [id, rolesAndShares, decisionRules, departureRules, signedBy];
+}
+
+class Dossier extends Equatable {
+  const Dossier({
+    required this.id,
+    required this.kind,
+    required this.targetName,
+    required this.deadline,
+    required this.sections,
+    required this.sourceEntries,
+  });
+
+  final String id;
+  final DossierKind kind;
+  final String targetName;
+  final DateTime deadline;
+  final Map<String, String> sections;
+  final List<String> sourceEntries;
+
+  @override
+  List<Object?> get props =>
+      [id, kind, targetName, deadline, sections, sourceEntries];
+}

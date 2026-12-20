@@ -1,0 +1,516 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../domain/entities/entities.dart';
+import '../../domain/enums/enums.dart';
+import 'repository_interfaces.dart';
+
+/// In-memory store shared by all memory repositories.
+/// Will be replaced by Drift (P04 / multi-window) without changing screens.
+class MemoryStore {
+  Project? project;
+  final members = <String, Member>{};
+  final stages = <String, Stage>{};
+  final needs = <String, Need>{};
+  final tasks = <String, Task>{};
+  final commitments = <String, Commitment>{};
+  final proofs = <String, Proof>{};
+  final journal = <JournalEntry>[];
+  final initiatives = <String, Initiative>{};
+  final contacts = <String, Contact>{};
+  final documents = <String, Document>{};
+  final bmcVersions = <String, BmcVersion>{};
+  final pitches = <String, Pitch>{};
+  final dossiers = <String, Dossier>{};
+  final transactions = <String, Transaction>{};
+
+  final _changes = StreamController<DataChangedEvent>.broadcast();
+  Stream<DataChangedEvent> get changes => _changes.stream;
+
+  void notify(String type, String id) {
+    if (!_changes.isClosed) {
+      _changes.add(DataChangedEvent(type, id));
+    }
+  }
+
+  void clear() {
+    project = null;
+    members.clear();
+    stages.clear();
+    needs.clear();
+    tasks.clear();
+    commitments.clear();
+    proofs.clear();
+    journal.clear();
+    initiatives.clear();
+    contacts.clear();
+    documents.clear();
+    bmcVersions.clear();
+    pitches.clear();
+    dossiers.clear();
+    transactions.clear();
+  }
+
+  void dispose() {
+    _changes.close();
+  }
+}
+
+final memoryStoreProvider = Provider<MemoryStore>((ref) {
+  final store = MemoryStore();
+  ref.onDispose(store.dispose);
+  return store;
+});
+
+// --- Implementations ---
+
+class MemoryProjectRepository implements ProjectRepository {
+  MemoryProjectRepository(this._store);
+  final MemoryStore _store;
+
+  @override
+  Stream<Project?> watchCurrent() async* {
+    yield _store.project;
+    await for (final e in _store.changes) {
+      if (e.entityType == 'project') yield _store.project;
+    }
+  }
+
+  @override
+  Future<Project?> getCurrent() async => _store.project;
+
+  @override
+  Future<void> save(Project project) async {
+    _store.project = project;
+    _store.notify('project', project.id);
+  }
+}
+
+class MemoryMemberRepository implements MemberRepository {
+  MemoryMemberRepository(this._store);
+  final MemoryStore _store;
+
+  @override
+  Stream<List<Member>> watchByProject(String projectId) async* {
+    yield _list(projectId);
+    await for (final e in _store.changes) {
+      if (e.entityType == 'member') yield _list(projectId);
+    }
+  }
+
+  List<Member> _list(String projectId) => _store.members.values
+      .where((m) => m.projectId == projectId)
+      .toList();
+
+  @override
+  Future<List<Member>> listByProject(String projectId) async => _list(projectId);
+
+  @override
+  Future<Member?> get(String id) async => _store.members[id];
+
+  @override
+  Future<void> save(Member member) async {
+    _store.members[member.id] = member;
+    _store.notify('member', member.id);
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    _store.members.remove(id);
+    _store.notify('member', id);
+  }
+}
+
+class MemoryStageRepository implements StageRepository {
+  MemoryStageRepository(this._store);
+  final MemoryStore _store;
+
+  @override
+  Stream<List<Stage>> watchByProject(String projectId) async* {
+    yield _list(projectId);
+    await for (final e in _store.changes) {
+      if (e.entityType == 'stage') yield _list(projectId);
+    }
+  }
+
+  List<Stage> _list(String projectId) {
+    final list = _store.stages.values
+        .where((s) => s.projectId == projectId)
+        .toList()
+      ..sort((a, b) => a.order.compareTo(b.order));
+    return list;
+  }
+
+  @override
+  Future<List<Stage>> listByProject(String projectId) async => _list(projectId);
+
+  @override
+  Future<Stage?> get(String id) async => _store.stages[id];
+
+  @override
+  Future<void> save(Stage stage) async {
+    _store.stages[stage.id] = stage;
+    _store.notify('stage', stage.id);
+  }
+
+  @override
+  Future<void> saveAll(List<Stage> stages) async {
+    for (final s in stages) {
+      _store.stages[s.id] = s;
+    }
+    if (stages.isNotEmpty) _store.notify('stage', stages.first.id);
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    _store.stages.remove(id);
+    _store.notify('stage', id);
+  }
+}
+
+class MemoryNeedRepository implements NeedRepository {
+  MemoryNeedRepository(this._store);
+  final MemoryStore _store;
+
+  @override
+  Stream<List<Need>> watchByParent(NeedParentType type, String parentId) async* {
+    yield _list(type, parentId);
+    await for (final e in _store.changes) {
+      if (e.entityType == 'need') yield _list(type, parentId);
+    }
+  }
+
+  List<Need> _list(NeedParentType type, String parentId) => _store.needs.values
+      .where((n) => n.parentType == type && n.parentId == parentId)
+      .toList();
+
+  @override
+  Future<List<Need>> listByParent(NeedParentType type, String parentId) async =>
+      _list(type, parentId);
+
+  @override
+  Future<void> save(Need need) async {
+    _store.needs[need.id] = need;
+    _store.notify('need', need.id);
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    _store.needs.remove(id);
+    _store.notify('need', id);
+  }
+}
+
+class MemoryTaskRepository implements TaskRepository {
+  MemoryTaskRepository(this._store);
+  final MemoryStore _store;
+
+  @override
+  Stream<List<Task>> watchByStage(String stageId) async* {
+    yield _byStage(stageId);
+    await for (final e in _store.changes) {
+      if (e.entityType == 'task') yield _byStage(stageId);
+    }
+  }
+
+  @override
+  Stream<List<Task>> watchByAssignee(String memberId) async* {
+    yield _byAssignee(memberId);
+    await for (final e in _store.changes) {
+      if (e.entityType == 'task') yield _byAssignee(memberId);
+    }
+  }
+
+  List<Task> _byStage(String stageId) =>
+      _store.tasks.values.where((t) => t.stageId == stageId).toList();
+
+  List<Task> _byAssignee(String memberId) =>
+      _store.tasks.values.where((t) => t.assigneeId == memberId).toList();
+
+  @override
+  Future<List<Task>> listByStage(String stageId) async => _byStage(stageId);
+
+  @override
+  Future<List<Task>> listAll() async => _store.tasks.values.toList();
+
+  @override
+  Future<Task?> get(String id) async => _store.tasks[id];
+
+  @override
+  Future<void> save(Task task) async {
+    _store.tasks[task.id] = task;
+    _store.notify('task', task.id);
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    _store.tasks.remove(id);
+    _store.notify('task', id);
+  }
+}
+
+class MemoryCommitmentRepository implements CommitmentRepository {
+  MemoryCommitmentRepository(this._store);
+  final MemoryStore _store;
+
+  String _key(String memberId, DateTime weekStart) =>
+      '$memberId|${weekStart.toIso8601String().substring(0, 10)}';
+
+  @override
+  Stream<Commitment?> watchForMemberWeek(
+      String memberId, DateTime weekStart) async* {
+    yield _store.commitments[_key(memberId, weekStart)];
+    await for (final e in _store.changes) {
+      if (e.entityType == 'commitment') {
+        yield _store.commitments[_key(memberId, weekStart)];
+      }
+    }
+  }
+
+  @override
+  Future<Commitment?> getForMemberWeek(
+          String memberId, DateTime weekStart) async =>
+      _store.commitments[_key(memberId, weekStart)];
+
+  @override
+  Future<void> save(Commitment commitment) async {
+    final k = _key(commitment.memberId, commitment.weekStart);
+    _store.commitments[k] = commitment;
+    _store.notify('commitment', commitment.id);
+  }
+}
+
+class MemoryProofRepository implements ProofRepository {
+  MemoryProofRepository(this._store);
+  final MemoryStore _store;
+
+  @override
+  Stream<List<Proof>> watchByTask(String taskId) async* {
+    yield _list(taskId);
+    await for (final e in _store.changes) {
+      if (e.entityType == 'proof') yield _list(taskId);
+    }
+  }
+
+  List<Proof> _list(String taskId) =>
+      _store.proofs.values.where((p) => p.taskId == taskId).toList();
+
+  @override
+  Future<void> save(Proof proof) async {
+    _store.proofs[proof.id] = proof;
+    _store.notify('proof', proof.id);
+  }
+}
+
+class MemoryJournalRepository implements JournalRepository {
+  MemoryJournalRepository(this._store);
+  final MemoryStore _store;
+
+  @override
+  Stream<List<JournalEntry>> watchAll({int limit = 50, int offset = 0}) async* {
+    yield _page(limit, offset);
+    await for (final e in _store.changes) {
+      if (e.entityType == 'journal') yield _page(limit, offset);
+    }
+  }
+
+  List<JournalEntry> _page(int limit, int offset) {
+    final sorted = List<JournalEntry>.from(_store.journal)
+      ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+    return sorted.skip(offset).take(limit).toList();
+  }
+
+  @override
+  Future<void> add(JournalEntry entry) async {
+    _store.journal.add(entry);
+    _store.notify('journal', entry.id);
+  }
+}
+
+class MemoryInitiativeRepository implements InitiativeRepository {
+  MemoryInitiativeRepository(this._store);
+  final MemoryStore _store;
+
+  @override
+  Stream<List<Initiative>> watchByStage(String stageId) async* {
+    yield _list(stageId);
+    await for (final e in _store.changes) {
+      if (e.entityType == 'initiative') yield _list(stageId);
+    }
+  }
+
+  List<Initiative> _list(String stageId) =>
+      _store.initiatives.values.where((i) => i.stageId == stageId).toList();
+
+  @override
+  Future<Initiative?> get(String id) async => _store.initiatives[id];
+
+  @override
+  Future<void> save(Initiative initiative) async {
+    _store.initiatives[initiative.id] = initiative;
+    _store.notify('initiative', initiative.id);
+  }
+}
+
+class MemoryContactRepository implements ContactRepository {
+  MemoryContactRepository(this._store);
+  final MemoryStore _store;
+
+  @override
+  Stream<List<Contact>> watchAll() async* {
+    yield _store.contacts.values.toList();
+    await for (final e in _store.changes) {
+      if (e.entityType == 'contact') {
+        yield _store.contacts.values.toList();
+      }
+    }
+  }
+
+  @override
+  Future<Contact?> get(String id) async => _store.contacts[id];
+
+  @override
+  Future<void> save(Contact contact) async {
+    _store.contacts[contact.id] = contact;
+    _store.notify('contact', contact.id);
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    _store.contacts.remove(id);
+    _store.notify('contact', id);
+  }
+}
+
+class MemoryDocumentRepository implements DocumentRepository {
+  MemoryDocumentRepository(this._store);
+  final MemoryStore _store;
+
+  @override
+  Stream<List<Document>> watchAll() async* {
+    yield _store.documents.values.toList();
+    await for (final e in _store.changes) {
+      if (e.entityType == 'document') {
+        yield _store.documents.values.toList();
+      }
+    }
+  }
+
+  @override
+  Future<void> save(Document document) async {
+    _store.documents[document.id] = document;
+    _store.notify('document', document.id);
+  }
+}
+
+class MemoryBmcRepository implements BmcRepository {
+  MemoryBmcRepository(this._store);
+  final MemoryStore _store;
+
+  @override
+  Stream<List<BmcVersion>> watchByProject(String projectId) async* {
+    yield _list(projectId);
+    await for (final e in _store.changes) {
+      if (e.entityType == 'bmc') yield _list(projectId);
+    }
+  }
+
+  List<BmcVersion> _list(String projectId) => _store.bmcVersions.values
+      .where((v) => v.projectId == projectId)
+      .toList()
+    ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+  @override
+  Future<void> save(BmcVersion version) async {
+    _store.bmcVersions[version.id] = version;
+    _store.notify('bmc', version.id);
+  }
+}
+
+class MemoryPitchRepository implements PitchRepository {
+  MemoryPitchRepository(this._store);
+  final MemoryStore _store;
+
+  @override
+  Stream<List<Pitch>> watchAll() async* {
+    yield _store.pitches.values.toList();
+    yield* _store.changes
+        .where((e) => e.type == 'pitch')
+        .map((_) => _store.pitches.values.toList());
+  }
+
+  @override
+  Future<Pitch?> get(String id) async => _store.pitches[id];
+
+  @override
+  Future<void> save(Pitch pitch) async {
+    _store.pitches[pitch.id] = pitch;
+    _store.notify('pitch', pitch.id);
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    _store.pitches.remove(id);
+    _store.notify('pitch', id);
+  }
+}
+
+class MemoryDossierRepository implements DossierRepository {
+  MemoryDossierRepository(this._store);
+  final MemoryStore _store;
+
+  @override
+  Stream<List<Dossier>> watchAll() async* {
+    yield _store.dossiers.values.toList();
+    yield* _store.changes
+        .where((e) => e.type == 'dossier')
+        .map((_) => _store.dossiers.values.toList());
+  }
+
+  @override
+  Future<Dossier?> get(String id) async => _store.dossiers[id];
+
+  @override
+  Future<void> save(Dossier dossier) async {
+    _store.dossiers[dossier.id] = dossier;
+    _store.notify('dossier', dossier.id);
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    _store.dossiers.remove(id);
+    _store.notify('dossier', id);
+  }
+}
+
+class MemoryTransactionRepository implements TransactionRepository {
+  MemoryTransactionRepository(this._store);
+  final MemoryStore _store;
+
+  @override
+  Stream<List<Transaction>> watchAll() async* {
+    yield _sorted();
+    yield* _store.changes
+        .where((e) => e.type == 'transaction')
+        .map((_) => _sorted());
+  }
+
+  List<Transaction> _sorted() {
+    final list = _store.transactions.values.toList();
+    list.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+    return list;
+  }
+
+  @override
+  Future<void> save(Transaction tx) async {
+    _store.transactions[tx.id] = tx;
+    _store.notify('transaction', tx.id);
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    _store.transactions.remove(id);
+    _store.notify('transaction', id);
+  }
+}

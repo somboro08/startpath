@@ -1,0 +1,487 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/errors/app_exception.dart';
+import '../../core/l10n/app_strings.dart';
+import '../../core/result/result.dart';
+import '../../data/providers.dart';
+import '../../design/design.dart';
+import '../../domain/entities/entities.dart';
+import '../../domain/enums/enums.dart';
+import '../../domain/rules/business_rules.dart';
+import '../../shared/shared.dart';
+
+/// Roadmap: stage stepper + overview / needs / tasks tabs.
+class RoadmapScreen extends ConsumerStatefulWidget {
+  const RoadmapScreen({super.key});
+
+  @override
+  ConsumerState<RoadmapScreen> createState() => _RoadmapScreenState();
+}
+
+class _RoadmapScreenState extends ConsumerState<RoadmapScreen> {
+  int _stageIndex = 0;
+  int _tabIndex = 0;
+  String? _error;
+  bool _busy = false;
+
+  Future<void> _toggleNeed(Need need) async {
+    final result = await Result.guard(() async {
+      final next = need.copyWith(
+        status: need.status == NeedStatus.available
+            ? NeedStatus.missing
+            : NeedStatus.available,
+      );
+      await ref.read(needRepositoryProvider).save(next);
+    }, fallback: 'Impossible de mettre à jour le besoin.');
+
+    if (!mounted) return;
+    result.when(
+      success: (_) => setState(() => _error = null),
+      failure: (msg, _) => setState(() => _error = msg),
+    );
+  }
+
+  Future<void> _advanceStage(Stage stage, List<Stage> stages) async {
+    setState(() => _busy = true);
+    final result = await Result.guard(() async {
+      final idx = stages.indexWhere((s) => s.id == stage.id);
+      if (idx < 0 || idx >= stages.length - 1) {
+        throw const AppException('error.validation',
+            details: 'Pas d\'étape suivante.');
+      }
+      await ref.read(stageRepositoryProvider).save(
+            stage.copyWith(status: StageStatus.completed),
+          );
+      final next = stages[idx + 1];
+      await ref.read(stageRepositoryProvider).save(
+            next.copyWith(status: StageStatus.inProgress),
+          );
+      final project =
+          await ref.read(projectRepositoryProvider).getCurrent();
+      if (project != null) {
+        await ref.read(projectRepositoryProvider).save(
+              project.copyWith(currentStageId: next.id),
+            );
+      }
+      await ref.read(journalRepositoryProvider).add(JournalEntry(
+            id: 'stage_pass_${stage.id}',
+            kind: JournalKind.stagePassed,
+            title: 'Étape franchie',
+            summary: stage.name,
+            linkedEntityType: 'stage',
+            linkedEntityId: stage.id,
+            occurredAt: DateTime.now(),
+          ));
+    }, fallback: 'Impossible de passer à l\'étape suivante.');
+
+    if (!mounted) return;
+    setState(() => _busy = false);
+    result.when(
+      success: (_) {
+        setState(() {
+          _error = null;
+          _stageIndex = (_stageIndex + 1).clamp(0, 99);
+        });
+        AppToast.show(context, message: 'Étape suivante activée');
+      },
+      failure: (msg, _) => setState(() => _error = msg),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final projectRepo = ref.watch(projectRepositoryProvider);
+
+    return StreamBuilder<Project?>(
+      stream: projectRepo.watchCurrent(),
+      builder: (context, projectSnap) {
+        if (projectSnap.hasError) {
+          return Center(
+            child: InlineBanner(
+              isError: true,
+              message: 'Erreur : ${projectSnap.error}',
+            ),
+          );
+        }
+        final project = projectSnap.data;
+        if (project == null) {
+          return const EmptyState(
+            title: 'Aucun projet',
+            message: 'Chargez un projet pour voir la feuille de route.',
+          );
+        }
+
+        return StreamBuilder<List<Stage>>(
+          stream: ref
+              .watch(stageRepositoryProvider)
+              .watchByProject(project.id),
+          builder: (context, stageSnap) {
+            if (stageSnap.hasError) {
+              return Center(
+                child: InlineBanner(
+                  isError: true,
+                  message: 'Étapes indisponibles.',
+                  actions: [
+                    AppButton(
+                      label: AppStrings.retry,
+                      variant: AppButtonVariant.secondary,
+                      onPressed: () => setState(() {}),
+                    ),
+                  ],
+                ),
+              );
+            }
+            if (!stageSnap.hasData) {
+              return const Padding(
+                padding: EdgeInsets.all(24),
+                child: AppSkeletonText(lines: 4),
+              );
+            }
+
+            final stages = stageSnap.data!;
+            if (stages.isEmpty) {
+              return const EmptyState(
+                title: 'Aucune étape',
+                message: 'La feuille de route est vide.',
+              );
+            }
+
+            // Align index with current stage once
+            final currentIdx =
+                stages.indexWhere((s) => s.id == project.currentStageId);
+            if (currentIdx >= 0 && _stageIndex == 0 && currentIdx != 0) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) setState(() => _stageIndex = currentIdx);
+              });
+            }
+
+            final index = _stageIndex.clamp(0, stages.length - 1);
+            final stage = stages[index];
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+                  child: AppStepper(
+                    steps: stages.map((s) => s.name).toList(),
+                    currentIndex: index,
+                    onStepTap: (i) => setState(() {
+                      _stageIndex = i;
+                      _tabIndex = 0;
+                    }),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: AppTabs(
+                    tabs: const [
+                      'Vue d\'ensemble',
+                      'Besoins',
+                      'Tâches',
+                      'Initiatives',
+                    ],
+                    index: _tabIndex,
+                    onChanged: (i) => setState(() => _tabIndex = i),
+                  ),
+                ),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child:
+                        InlineBanner(isError: true, message: _error!),
+                  ),
+                Expanded(
+                  child: _tabIndex == 0
+                      ? _OverviewTab(
+                          stage: stage,
+                          busy: _busy,
+                          onAdvance: () => _advanceStage(stage, stages),
+                        )
+                      : _tabIndex == 1
+                          ? _NeedsTab(
+                              stageId: stage.id,
+                              onToggle: _toggleNeed,
+                            )
+                          : _tabIndex == 2
+                              ? _TasksTab(stageId: stage.id)
+                              : _InitiativesTab(stageId: stage.id),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _OverviewTab extends ConsumerWidget {
+  const _OverviewTab({
+    required this.stage,
+    required this.onAdvance,
+    required this.busy,
+  });
+
+  final Stage stage;
+  final VoidCallback onAdvance;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return StreamBuilder<List<Need>>(
+      stream: ref
+          .watch(needRepositoryProvider)
+          .watchByParent(NeedParentType.stage, stage.id),
+      builder: (context, needSnap) {
+        final needs = needSnap.data ?? const [];
+        final coverage = computeNeedsCoverage(needs);
+
+        return StreamBuilder<List<Task>>(
+          stream:
+              ref.watch(taskRepositoryProvider).watchByStage(stage.id),
+          builder: (context, taskSnap) {
+            final tasks = taskSnap.data ?? const [];
+            final done =
+                tasks.where((t) => t.status == TaskStatus.done).length;
+
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints:
+                    const BoxConstraints(maxWidth: AppSizes.maxReadingWidth),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Objectif', style: AppText.heading),
+                    const SizedBox(height: 4),
+                    Text(stage.objective, style: AppText.body),
+                    const SizedBox(height: 16),
+                    Text('Condition de passage', style: AppText.heading),
+                    const SizedBox(height: 4),
+                    Text(
+                      stage.passCondition.isEmpty
+                          ? 'Non définie'
+                          : stage.passCondition,
+                      style: AppText.body,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Progression tâches : $done / ${tasks.length}',
+                      style: AppText.ui,
+                    ),
+                    const SizedBox(height: 4),
+                    AppProgressBar(
+                      value: tasks.isEmpty ? 0 : done / tasks.length,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Besoins couverts : $coverage',
+                      style: AppText.ui,
+                    ),
+                    const SizedBox(height: 4),
+                    AppProgressBar(value: coverage.ratio),
+                    const SizedBox(height: 24),
+                    AppButton(
+                      label: 'Passer à l\'étape suivante',
+                      variant: AppButtonVariant.dark,
+                      loading: busy,
+                      onPressed: stage.status == StageStatus.completed
+                          ? null
+                          : onAdvance,
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _NeedsTab extends ConsumerWidget {
+  const _NeedsTab({required this.stageId, required this.onToggle});
+
+  final String stageId;
+  final ValueChanged<Need> onToggle;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return StreamBuilder<List<Need>>(
+      stream: ref
+          .watch(needRepositoryProvider)
+          .watchByParent(NeedParentType.stage, stageId),
+      builder: (context, snap) {
+        if (snap.hasError) {
+          return Center(
+            child: InlineBanner(
+              isError: true,
+              message: 'Besoins indisponibles.',
+            ),
+          );
+        }
+        final needs = snap.data;
+        if (needs == null) {
+          return const Padding(
+            padding: EdgeInsets.all(24),
+            child: AppSkeletonText(lines: 3),
+          );
+        }
+        if (needs.isEmpty) {
+          return const EmptyState(
+            title: 'Aucun besoin',
+            message: 'Listez ce qu\'il faut pour franchir cette étape.',
+          );
+        }
+
+        final coverage = computeNeedsCoverage(needs);
+        // Group by category
+        final byCat = <NeedCategory, List<Need>>{};
+        for (final n in needs) {
+          byCat.putIfAbsent(n.category, () => []).add(n);
+        }
+
+        return ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            Text('$coverage besoins couverts', style: AppText.uiStrong),
+            const SizedBox(height: 8),
+            AppProgressBar(value: coverage.ratio),
+            const SizedBox(height: 16),
+            for (final entry in byCat.entries) ...[
+              Text(
+                entry.key.name,
+                style: AppText.caption.copyWith(color: AppColors.ink500),
+              ),
+              const SizedBox(height: 4),
+              for (final n in entry.value)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(n.label, style: AppText.ui),
+                  trailing: AppPressable(
+                    onTap: () => onToggle(n),
+                    child: StatusPill.need(n.status),
+                  ),
+                ),
+              const SizedBox(height: 12),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _TasksTab extends ConsumerWidget {
+  const _TasksTab({required this.stageId});
+  final String stageId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return StreamBuilder<List<Task>>(
+      stream: ref.watch(taskRepositoryProvider).watchByStage(stageId),
+      builder: (context, snap) {
+        if (snap.hasError) {
+          return const Center(
+            child: InlineBanner(
+              isError: true,
+              message: 'Tâches indisponibles.',
+            ),
+          );
+        }
+        final tasks = snap.data;
+        if (tasks == null) {
+          return const Padding(
+            padding: EdgeInsets.all(24),
+            child: AppSkeletonText(lines: 3),
+          );
+        }
+        if (tasks.isEmpty) {
+          return const EmptyState(
+            title: 'Aucune tâche',
+            message: 'Proposez ou créez des tâches pour cette étape.',
+          );
+        }
+
+        return ListView.builder(
+          padding: const EdgeInsets.all(24),
+          itemCount: tasks.length,
+          itemBuilder: (context, i) {
+            final t = tasks[i];
+            return ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: Text(t.title, style: AppText.ui),
+              subtitle: t.isSuggested
+                  ? Text('Proposée',
+                      style: AppText.caption
+                          .copyWith(color: AppColors.ink500))
+                  : null,
+              trailing: StatusPill.task(t.status),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _InitiativesTab extends ConsumerWidget {
+  const _InitiativesTab({required this.stageId});
+  final String stageId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return StreamBuilder<List<Initiative>>(
+      stream:
+          ref.watch(initiativeRepositoryProvider).watchByStage(stageId),
+      builder: (context, snap) {
+        if (snap.hasError) {
+          return const Center(
+            child: InlineBanner(
+              isError: true,
+              message: 'Initiatives indisponibles.',
+            ),
+          );
+        }
+        final list = snap.data;
+        if (list == null) {
+          return const Padding(
+            padding: EdgeInsets.all(24),
+            child: AppSkeletonText(lines: 2),
+          );
+        }
+        if (list.isEmpty) {
+          return const EmptyState(
+            title: 'Aucune initiative',
+            message: 'Les initiatives de cette étape apparaîtront ici.',
+          );
+        }
+        return ListView.builder(
+          padding: const EdgeInsets.all(24),
+          itemCount: list.length,
+          itemBuilder: (context, i) {
+            final ini = list[i];
+            return AppCard(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(ini.title, style: AppText.uiStrong),
+                  const SizedBox(height: 4),
+                  Text(ini.status.name,
+                      style: AppText.caption
+                          .copyWith(color: AppColors.ink500)),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
