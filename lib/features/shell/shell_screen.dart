@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/errors/app_exception.dart';
@@ -476,9 +477,9 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
       return EmptyState(
         title: 'Aucun projet',
         message:
-            'Chargez les données de démonstration depuis l\'écran debug, ou créez un projet.',
-        actionLabel: 'Réessayer',
-        onAction: _bootstrap,
+            'Créez votre premier projet pour commencer à organiser votre feuille de route et votre équipe.',
+        actionLabel: 'Créer mon projet',
+        onAction: () => context.go('/onboarding'),
       );
     }
 
