@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/router/app_router.dart';
 import 'data/demo_actions.dart';
+import 'design/branding.dart';
 import 'design/design.dart';
+import 'features/splash/splash_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,6 +20,8 @@ class PilotageApp extends ConsumerStatefulWidget {
 }
 
 class _PilotageAppState extends ConsumerState<PilotageApp> {
+  bool _showSplash = true;
+
   @override
   void initState() {
     super.initState();
@@ -30,13 +34,24 @@ class _PilotageAppState extends ConsumerState<PilotageApp> {
     });
   }
 
+  void _onSplashFinished() {
+    if (!_showSplash) return;
+    setState(() => _showSplash = false);
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'Pilotage',
+      title: AppBranding.appName,
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       routerConfig: appRouter,
+      builder: (context, child) {
+        if (_showSplash) {
+          return SplashScreen(onFinished: _onSplashFinished);
+        }
+        return child ?? const SizedBox.shrink();
+      },
     );
   }
 }
