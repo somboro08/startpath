@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,24 +8,6 @@ import '../../features/design/design_screen.dart';
 import '../../features/motion/motion_screen.dart';
 import '../../features/shell/shell_screen.dart';
 import '../../features/onboarding/onboarding_screen.dart';
-import '../l10n/app_strings.dart';
-
-/// Placeholder screens for the six main spaces (filled by later prompts).
-class PlaceholderScreen extends StatelessWidget {
-  const PlaceholderScreen({super.key, required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.contentSurface,
-      body: Center(
-        child: Text(title, style: AppText.title),
-      ),
-    );
-  }
-}
 
 final appRouter = GoRouter(
   initialLocation: '/onboarding',
@@ -53,43 +34,35 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/home',
-      builder: (context, state) =>
-          const PlaceholderScreen(title: AppStrings.home),
+      builder: (context, state) => const ShellScreen(initialTabId: 'home', initialTabLabel: 'Accueil'),
     ),
     GoRoute(
       path: '/roadmap',
-      builder: (context, state) =>
-          const PlaceholderScreen(title: AppStrings.roadmap),
+      builder: (context, state) => const ShellScreen(initialTabId: 'roadmap', initialTabLabel: 'Feuille de route'),
     ),
     GoRoute(
       path: '/workshops',
-      builder: (context, state) =>
-          const PlaceholderScreen(title: AppStrings.workshops),
+      builder: (context, state) => const ShellScreen(initialTabId: 'workshops', initialTabLabel: 'Ateliers'),
     ),
     GoRoute(
       path: '/documents',
-      builder: (context, state) =>
-          const PlaceholderScreen(title: AppStrings.documents),
+      builder: (context, state) => const ShellScreen(initialTabId: 'documents', initialTabLabel: 'Documents'),
     ),
     GoRoute(
       path: '/journal',
-      builder: (context, state) =>
-          const PlaceholderScreen(title: AppStrings.journal),
+      builder: (context, state) => const ShellScreen(initialTabId: 'journal', initialTabLabel: 'Journal'),
     ),
     GoRoute(
       path: '/team',
-      builder: (context, state) =>
-          const PlaceholderScreen(title: AppStrings.team),
+      builder: (context, state) => const ShellScreen(initialTabId: 'team', initialTabLabel: 'Équipe'),
     ),
     GoRoute(
       path: '/finances',
-      builder: (context, state) =>
-          const PlaceholderScreen(title: AppStrings.finances),
+      builder: (context, state) => const ShellScreen(initialTabId: 'finances', initialTabLabel: 'Finances'),
     ),
     GoRoute(
       path: '/settings',
-      builder: (context, state) =>
-          const PlaceholderScreen(title: AppStrings.settings),
+      builder: (context, state) => const ShellScreen(initialTabId: 'settings', initialTabLabel: 'Paramètres'),
     ),
   ],
 );
