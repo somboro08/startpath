@@ -1,3 +1,4 @@
+// Keep library exports before declarations as required by Dart.
 export 'app_fade_in.dart';
 export 'app_slide_fade.dart';
 export 'app_stagger.dart';
