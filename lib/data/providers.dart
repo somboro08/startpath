@@ -6,6 +6,8 @@ import '../core/windows/window_registry.dart';
 import '../services/services.dart';
 import '../services/window/window_service.dart';
 import 'repositories/memory_repositories.dart';
+import 'local/local_database.dart';
+import 'local/drift_repositories.dart';
 import 'repositories/repository_interfaces.dart';
 import 'repositories/ui_state_repository.dart';
 
@@ -14,58 +16,67 @@ final clockProvider = Provider<Clock>((ref) => const SystemClock());
 final generationServiceProvider =
     Provider<GenerationService>((ref) => MockGenerationService());
 
-final syncServiceProvider =
-    Provider<SyncService>((ref) => MockSyncService());
+final localDatabaseProvider = Provider<LocalDatabase>((ref) {
+  final database = LocalDatabase.open();
+  ref.onDispose(database.close);
+  return database;
+});
+
+final syncServiceProvider = Provider<SyncService>((ref) {
+  final service = LocalSyncService(ref.watch(localDatabaseProvider));
+  ref.onDispose(service.dispose);
+  return service;
+});
 
 final exportServiceProvider =
     Provider<ExportService>((ref) => MockExportService());
 
 final projectRepositoryProvider = Provider<ProjectRepository>((ref) {
-  return MemoryProjectRepository(ref.watch(memoryStoreProvider));
+  return DriftProjectRepository(ref.watch(localDatabaseProvider));
 });
 
 final memberRepositoryProvider = Provider<MemberRepository>((ref) {
-  return MemoryMemberRepository(ref.watch(memoryStoreProvider));
+  return DriftMemberRepository(ref.watch(localDatabaseProvider));
 });
 
 final stageRepositoryProvider = Provider<StageRepository>((ref) {
-  return MemoryStageRepository(ref.watch(memoryStoreProvider));
+  return DriftStageRepository(ref.watch(localDatabaseProvider));
 });
 
 final needRepositoryProvider = Provider<NeedRepository>((ref) {
-  return MemoryNeedRepository(ref.watch(memoryStoreProvider));
+  return DriftNeedRepository(ref.watch(localDatabaseProvider));
 });
 
 final taskRepositoryProvider = Provider<TaskRepository>((ref) {
-  return MemoryTaskRepository(ref.watch(memoryStoreProvider));
+  return DriftTaskRepository(ref.watch(localDatabaseProvider));
 });
 
 final commitmentRepositoryProvider = Provider<CommitmentRepository>((ref) {
-  return MemoryCommitmentRepository(ref.watch(memoryStoreProvider));
+  return DriftCommitmentRepository(ref.watch(localDatabaseProvider));
 });
 
 final proofRepositoryProvider = Provider<ProofRepository>((ref) {
-  return MemoryProofRepository(ref.watch(memoryStoreProvider));
+  return DriftProofRepository(ref.watch(localDatabaseProvider));
 });
 
 final journalRepositoryProvider = Provider<JournalRepository>((ref) {
-  return MemoryJournalRepository(ref.watch(memoryStoreProvider));
+  return DriftJournalRepository(ref.watch(localDatabaseProvider));
 });
 
 final initiativeRepositoryProvider = Provider<InitiativeRepository>((ref) {
-  return MemoryInitiativeRepository(ref.watch(memoryStoreProvider));
+  return DriftInitiativeRepository(ref.watch(localDatabaseProvider));
 });
 
 final contactRepositoryProvider = Provider<ContactRepository>((ref) {
-  return MemoryContactRepository(ref.watch(memoryStoreProvider));
+  return DriftContactRepository(ref.watch(localDatabaseProvider));
 });
 
 final documentRepositoryProvider = Provider<DocumentRepository>((ref) {
-  return MemoryDocumentRepository(ref.watch(memoryStoreProvider));
+  return DriftDocumentRepository(ref.watch(localDatabaseProvider));
 });
 
 final bmcRepositoryProvider = Provider<BmcRepository>((ref) {
-  return MemoryBmcRepository(ref.watch(memoryStoreProvider));
+  return DriftBmcRepository(ref.watch(localDatabaseProvider));
 });
 
 // --- UI state & windows (P04.3) ---
@@ -77,7 +88,7 @@ final windowRegistryProvider = Provider<WindowRegistry>((ref) {
 });
 
 final uiStateRepositoryProvider = Provider<UiStateRepository>((ref) {
-  final repo = MemoryUiStateRepository(ref.watch(memoryStoreProvider));
+  final repo = DriftUiStateRepository(ref.watch(localDatabaseProvider));
   ref.onDispose(repo.dispose);
   return repo;
 });
@@ -97,13 +108,13 @@ final windowServiceProvider = Provider<WindowService>((ref) {
 });
 
 final pitchRepositoryProvider = Provider<PitchRepository>((ref) {
-  return MemoryPitchRepository(ref.watch(memoryStoreProvider));
+  return DriftPitchRepository(ref.watch(localDatabaseProvider));
 });
 
 final dossierRepositoryProvider = Provider<DossierRepository>((ref) {
-  return MemoryDossierRepository(ref.watch(memoryStoreProvider));
+  return DriftDossierRepository(ref.watch(localDatabaseProvider));
 });
 
 final transactionRepositoryProvider = Provider<TransactionRepository>((ref) {
-  return MemoryTransactionRepository(ref.watch(memoryStoreProvider));
+  return DriftTransactionRepository(ref.watch(localDatabaseProvider));
 });
