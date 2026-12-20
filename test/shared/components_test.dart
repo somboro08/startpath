@@ -103,7 +103,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AppProgressBar), findsOneWidget);
   });
-}
 
   testWidgets('AppCard renders', (tester) async {
     await tester.pumpWidget(
@@ -185,3 +184,4 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Événement'), findsOneWidget);
   });
+}
