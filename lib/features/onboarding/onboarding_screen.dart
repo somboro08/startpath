@@ -120,7 +120,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               if (step > 0) {
                 _back();
               } else {
-                context.go('/dev');
+                context.go('/shell');
               }
               return null;
             },
