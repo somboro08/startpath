@@ -23,7 +23,7 @@ abstract class DriftRepositoryBase {
   Future<List<T>> list<T>(String type, {String? parentId}) async =>
       (await db.records(type, parentId: parentId)).map(decode<T>).toList();
 
-  Future<T?> get<T>(String type, String id) async {
+  Future<T?> readRecord<T>(String type, String id) async {
     final row = await db.record(type, id);
     return row == null ? null : decode<T>(row);
   }
@@ -63,7 +63,7 @@ class DriftMemberRepository extends DriftRepositoryBase
   @override
   Future<List<Member>> listByProject(String id) => list<Member>('member', parentId: id);
   @override
-  Future<Member?> get(String id) => super.get<Member>('member', id);
+  Future<Member?> get(String id) => super.readRecord<Member>('member', id);
   @override
   Future<void> save(Member value) =>
       saveRecord('member', value.id, value, parentId: value.projectId);
@@ -83,7 +83,7 @@ class DriftStageRepository extends DriftRepositoryBase implements StageRepositor
     return items;
   }
   @override
-  Future<Stage?> get(String id) => super.get<Stage>('stage', id);
+  Future<Stage?> get(String id) => super.readRecord<Stage>('stage', id);
   @override
   Future<void> save(Stage value) =>
       saveRecord('stage', value.id, value, parentId: value.projectId);
@@ -128,7 +128,7 @@ class DriftTaskRepository extends DriftRepositoryBase implements TaskRepository 
   @override
   Future<List<Task>> listAll() => list<Task>('task');
   @override
-  Future<Task?> get(String id) => super.get<Task>('task', id);
+  Future<Task?> get(String id) => super.readRecord<Task>('task', id);
   @override
   Future<void> save(Task value) =>
       saveRecord('task', value.id, value, parentId: value.stageId);
@@ -188,7 +188,7 @@ class DriftInitiativeRepository extends DriftRepositoryBase
   Stream<List<Initiative>> watchByStage(String id) =>
       watch<Initiative>('initiative', parentId: id);
   @override
-  Future<Initiative?> get(String id) => super.get<Initiative>('initiative', id);
+  Future<Initiative?> get(String id) => super.readRecord<Initiative>('initiative', id);
   @override
   Future<void> save(Initiative value) =>
       saveRecord('initiative', value.id, value, parentId: value.stageId);
@@ -199,7 +199,7 @@ class DriftContactRepository extends DriftRepositoryBase implements ContactRepos
   @override
   Stream<List<Contact>> watchAll() => watch<Contact>('contact');
   @override
-  Future<Contact?> get(String id) => super.get<Contact>('contact', id);
+  Future<Contact?> get(String id) => super.readRecord<Contact>('contact', id);
   @override
   Future<void> save(Contact value) => saveRecord('contact', value.id, value);
   @override
@@ -233,7 +233,7 @@ class DriftPitchRepository extends DriftRepositoryBase implements PitchRepositor
   @override
   Stream<List<Pitch>> watchAll() => watch<Pitch>('pitch');
   @override
-  Future<Pitch?> get(String id) => super.get<Pitch>('pitch', id);
+  Future<Pitch?> get(String id) => super.readRecord<Pitch>('pitch', id);
   @override
   Future<void> save(Pitch value) => saveRecord('pitch', value.id, value);
   @override
@@ -245,7 +245,7 @@ class DriftDossierRepository extends DriftRepositoryBase implements DossierRepos
   @override
   Stream<List<Dossier>> watchAll() => watch<Dossier>('dossier');
   @override
-  Future<Dossier?> get(String id) => super.get<Dossier>('dossier', id);
+  Future<Dossier?> get(String id) => super.readRecord<Dossier>('dossier', id);
   @override
   Future<void> save(Dossier value) => saveRecord('dossier', value.id, value);
   @override
