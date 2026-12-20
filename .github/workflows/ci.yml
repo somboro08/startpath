@@ -21,7 +21,7 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: '3.35.7'
           cache: true
 
       - name: Ensure branding assets exist
@@ -39,7 +39,8 @@ jobs:
         run: flutter pub get
 
       - name: Generate code
-        run: dart run build_runner build --delete-conflicting-outputs
+        timeout-minutes: 10
+        run: dart run build_runner build --delete-conflicting-outputs --verbose
 
       - name: Analyze
         run: flutter analyze --no-fatal-infos
@@ -57,7 +58,7 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: '3.35.7'
           cache: true
 
       - name: Enable Windows desktop
@@ -87,7 +88,8 @@ jobs:
 
       - name: Generate code
         shell: bash
-        run: dart run build_runner build --delete-conflicting-outputs
+        timeout-minutes: 10
+        run: dart run build_runner build --delete-conflicting-outputs --verbose
 
       - name: Build Windows release
         run: flutter build windows --release
