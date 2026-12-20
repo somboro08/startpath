@@ -436,7 +436,7 @@ class MemoryPitchRepository implements PitchRepository {
   Stream<List<Pitch>> watchAll() async* {
     yield _store.pitches.values.toList();
     yield* _store.changes
-        .where((e) => e.type == 'pitch')
+        .where((e) => e.entityType == 'pitch')
         .map((_) => _store.pitches.values.toList());
   }
 
@@ -464,7 +464,7 @@ class MemoryDossierRepository implements DossierRepository {
   Stream<List<Dossier>> watchAll() async* {
     yield _store.dossiers.values.toList();
     yield* _store.changes
-        .where((e) => e.type == 'dossier')
+        .where((e) => e.entityType == 'dossier')
         .map((_) => _store.dossiers.values.toList());
   }
 
@@ -492,7 +492,7 @@ class MemoryTransactionRepository implements TransactionRepository {
   Stream<List<Transaction>> watchAll() async* {
     yield _sorted();
     yield* _store.changes
-        .where((e) => e.type == 'transaction')
+        .where((e) => e.entityType == 'transaction')
         .map((_) => _sorted());
   }
 
