@@ -284,9 +284,13 @@ class DriftUiStateRepository extends DriftRepositoryBase implements UiStateRepos
 /// There is deliberately no fake cloud sync: pending writes remain in the
 /// SQLite outbox until a remote endpoint and authentication are configured.
 class LocalSyncService implements SyncService {
-  LocalSyncService(this.db) { refresh(); }
+  LocalSyncService(this.db) {
+    refresh();
+    _changes = db.select(db.localRecords).watch().listen((_) => refresh());
+  }
   final LocalDatabase db;
   final _controller = StreamController<SyncState>.broadcast();
+  late final StreamSubscription<List<LocalRecord>> _changes;
   SyncState _current = SyncState.offline;
   int pendingCount = 0;
 
@@ -309,5 +313,8 @@ class LocalSyncService implements SyncService {
     pendingCount = count;
     await setState(SyncState.offline);
   }
-  void dispose() => _controller.close();
+  Future<void> dispose() async {
+    await _changes.cancel();
+    await _controller.close();
+  }
 }
