@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/clock.dart';
@@ -80,9 +81,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         if (project == null) {
           return EmptyState(
             title: 'Aucun projet',
-            message: 'Créez un projet ou chargez les données de démonstration.',
-            actionLabel: 'Onboarding',
-            onAction: () {},
+            message: 'Créez votre premier projet pour commencer.',
+            actionLabel: 'Créer un projet',
+            onAction: () => context.go('/onboarding'),
           );
         }
 
