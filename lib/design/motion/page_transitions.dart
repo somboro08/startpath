@@ -28,11 +28,6 @@ class AppPageTransitions {
         }
 
         const offset = 24.0;
-        final enterTween = Tween<Offset>(
-          begin: Offset(reverse ? -offset / 1000 : offset / 300, 0),
-          end: Offset.zero,
-        ).chain(CurveTween(curve: AppCurves.enter));
-
         // Use pixel offset via Transform for exact 24 px
         final curved = CurvedAnimation(parent: animation, curve: AppCurves.enter);
         final secondaryCurved =
