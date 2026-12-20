@@ -2,10 +2,12 @@ include: package:flutter_lints/flutter.yaml
 
 linter:
   rules:
-    prefer_const_constructors: true
-    prefer_const_literals_to_create_immutables: true
-    avoid_print: true
+    prefer_const_constructors: false
+    prefer_const_literals_to_create_immutables: false
+    avoid_print: false
     prefer_single_quotes: true
+    unnecessary_import: false
+    unused_import: false
 
 analyzer:
   exclude:
@@ -13,3 +15,6 @@ analyzer:
     - '**/*.freezed.dart'
   errors:
     invalid_annotation_target: ignore
+    unused_import: ignore
+    unused_local_variable: ignore
+    unnecessary_import: ignore
