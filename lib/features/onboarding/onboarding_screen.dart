@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/app_strings.dart';
-import '../../core/result/result.dart';
 import '../../design/design.dart';
 import '../../shared/buttons/app_button.dart';
 import '../../shared/inputs/app_checkbox.dart';
