@@ -58,7 +58,7 @@ class _FormWindowScaffoldState extends State<FormWindowScaffold> {
 
   Future<void> _cancel() async {
     if (widget.isDirty) {
-      final choice = await showAppDialog<String>(
+      final choice = await showAppDialog<bool>(
         context: context,
         title: 'Fermer sans enregistrer ?',
         content: const Text(
