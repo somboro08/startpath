@@ -43,9 +43,22 @@ jobs:
         timeout-minutes: 10
         run: dart run build_runner build --delete-conflicting-outputs
 
-      # Warnings/info only must not block the Windows build.
+      # Flutter analyze exits non-zero for warnings/info too. Keep those visible,
+      # but block the pipeline only for actual analyzer errors.
       - name: Analyze
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+        shell: bash
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee analyze.log
+          analyze_status=${PIPESTATUS[0]}
+          set -e
+          if grep -Eq ' error • ' analyze.log; then
+            echo "Dart analyzer reported errors."
+            exit 1
+          fi
+          if [ "$analyze_status" -ne 0 ]; then
+            echo "Analyzer reported warnings/infos only; continuing to tests and Windows build."
+          fi
 
       - name: Test
         run: flutter test
