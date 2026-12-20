@@ -21,7 +21,7 @@ class LocalRecords extends Table {
   IntColumn get deletedAt => integer().nullable()();
 
   @override
-  Set<Column<Object>> get primaryKey => {entityType, id};
+  Set<Column> get primaryKey => {entityType, id};
 }
 
 @DriftDatabase(tables: [LocalRecords])
@@ -90,19 +90,17 @@ class LocalDatabase extends _$LocalDatabase {
 
   Future<List<LocalRecord>> records(String type, {String? parentId}) {
     final query = select(localRecords)
-      ..where((r) => r.entityType.equals(type) & r.deletedAt.isNull());
-    if (parentId != null) {
-      query.where((r) => r.parentId.equals(parentId));
-    }
+      ..where((r) => r.entityType.equals(type) &
+          r.deletedAt.isNull() &
+          (parentId == null ? const Constant(true) : r.parentId.equals(parentId)));
     return query.get();
   }
 
   Stream<List<LocalRecord>> watchRecords(String type, {String? parentId}) {
     final query = select(localRecords)
-      ..where((r) => r.entityType.equals(type) & r.deletedAt.isNull());
-    if (parentId != null) {
-      query.where((r) => r.parentId.equals(parentId));
-    }
+      ..where((r) => r.entityType.equals(type) &
+          r.deletedAt.isNull() &
+          (parentId == null ? const Constant(true) : r.parentId.equals(parentId)));
     return query.watch();
   }
 
