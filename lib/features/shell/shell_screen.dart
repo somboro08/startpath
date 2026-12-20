@@ -35,7 +35,10 @@ import '../roadmap/roadmap_screen.dart';
 
 /// Main application shell — Windows-style desktop frame.
 class ShellScreen extends ConsumerStatefulWidget {
-  const ShellScreen({super.key});
+  const ShellScreen({super.key, this.initialTabId = 'home', this.initialTabLabel = 'Accueil'});
+
+  final String initialTabId;
+  final String initialTabLabel;
 
   @override
   ConsumerState<ShellScreen> createState() => _ShellScreenState();
@@ -43,10 +46,8 @@ class ShellScreen extends ConsumerStatefulWidget {
 
 class _ShellScreenState extends ConsumerState<ShellScreen> {
   String? _selectedNavId = 'home';
-  final List<DocumentTabData> _tabs = [
-    const DocumentTabData(id: 'home', label: 'Accueil'),
-  ];
-  String? _activeTabId = 'home';
+  final List<DocumentTabData> _tabs = [];
+  String? _activeTabId;
   double _navWidth = AppSizes.navDefault;
   bool _navVisible = true;
   String? _loadError;
@@ -54,6 +55,9 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedNavId = widget.initialTabId;
+    _activeTabId = widget.initialTabId;
+    _tabs.add(DocumentTabData(id: widget.initialTabId, label: widget.initialTabLabel));
     WidgetsBinding.instance.addPostFrameCallback((_) => _bootstrap());
   }
 
