@@ -29,7 +29,7 @@ class PlaceholderScreen extends StatelessWidget {
 }
 
 final appRouter = GoRouter(
-  initialLocation: '/dev',
+  initialLocation: '/onboarding',
   routes: [
     GoRoute(
       path: '/dev',
