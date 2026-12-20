@@ -16,19 +16,19 @@ const _uuid = Uuid();
 const _phases = DesignThinkingPhase.values;
 
 String _phaseLabel(DesignThinkingPhase p) => switch (p) {
-      DesignThinkingPhase.empathize => 'Empathie',
-      DesignThinkingPhase.define => 'Définition',
-      DesignThinkingPhase.ideate => 'Idéation',
+      DesignThinkingPhase.empathy => 'Empathie',
+      DesignThinkingPhase.definition => 'Définition',
+      DesignThinkingPhase.ideation => 'Idéation',
       DesignThinkingPhase.prototype => 'Prototype',
       DesignThinkingPhase.test => 'Test',
     };
 
 String _phaseHint(DesignThinkingPhase p) => switch (p) {
-      DesignThinkingPhase.empathize =>
+      DesignThinkingPhase.empathy =>
         'Qui sont les utilisateurs ? Que ressentent-ils ? Observations…',
-      DesignThinkingPhase.define =>
+      DesignThinkingPhase.definition =>
         'Point de vue : [utilisateur] a besoin de [besoin] parce que [insight].',
-      DesignThinkingPhase.ideate =>
+      DesignThinkingPhase.ideation =>
         'Idées sans filtre, puis sélection des plus prometteuses.',
       DesignThinkingPhase.prototype =>
         'Décrivez le prototype minimal à tester.',
@@ -142,7 +142,7 @@ class _DesignThinkingScreenState extends ConsumerState<DesignThinkingScreen> {
             id: _uuid.v4(),
             kind: JournalKind.workshop,
             title: 'Session design thinking',
-            summary: content[DesignThinkingPhase.define.name] ??
+            summary: content[DesignThinkingPhase.definition.name] ??
                 content.values.firstWhere(
                   (v) => v.isNotEmpty,
                   orElse: () => 'Session enregistrée',
