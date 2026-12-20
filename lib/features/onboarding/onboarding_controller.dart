@@ -1,12 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../core/clock.dart';
 import '../../core/result/result.dart';
 import '../../data/providers.dart';
 import '../../domain/entities/entities.dart';
 import '../../domain/enums/enums.dart';
-import '../../services/generation_service.dart';
 import 'onboarding_state.dart';
 
 final onboardingDraftProvider =
