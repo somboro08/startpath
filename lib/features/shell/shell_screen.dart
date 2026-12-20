@@ -124,7 +124,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
         id: 'workshops',
         label: AppStrings.workshops,
         icon: AppIcons.workshops,
-        children: const [
+        children: [
           TreeNode(id: 'bmc', label: 'Business Model Canvas'),
           TreeNode(id: 'pitches', label: 'Pitchs'),
           TreeNode(id: 'dt', label: 'Design thinking'),
@@ -144,7 +144,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
         id: 'team',
         label: AppStrings.team,
         icon: AppIcons.team,
-        children: const [
+        children: [
           TreeNode(id: 'members', label: 'Membres'),
           TreeNode(id: 'pact', label: 'Pacte'),
           TreeNode(id: 'decisions', label: 'Décisions'),
