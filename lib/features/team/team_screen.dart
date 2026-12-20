@@ -40,6 +40,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
     var hours = 5;
 
     final project = await ref.read(projectRepositoryProvider).getCurrent();
+    if (!mounted) return;
     if (project == null) {
       setState(() => _error = 'Aucun projet.');
       return;
