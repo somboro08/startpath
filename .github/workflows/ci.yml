@@ -66,7 +66,7 @@ jobs:
 
   build-windows:
     name: Build Windows EXE
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 45
     needs: analyze-and-test
     steps:
@@ -77,6 +77,9 @@ jobs:
         with:
           flutter-version: '3.35.7'
           cache: true
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
 
       - name: Enable Windows desktop
         run: flutter config --enable-windows-desktop
