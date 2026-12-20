@@ -42,6 +42,7 @@ class _InitiativesScreenState extends ConsumerState<InitiativesScreen> {
     final stages =
         await ref.read(stageRepositoryProvider).listByProject(project.id);
     stageId ??= project.currentStageId;
+    if (!mounted) return;
 
     final result = await showDialog<Result<void>>(
       context: context,
