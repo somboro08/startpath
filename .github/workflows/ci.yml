@@ -25,46 +25,27 @@ jobs:
           cache: true
 
       - name: Ensure branding assets exist
+        shell: bash
         run: |
           mkdir -p assets/branding
-          python3 - <<'PY'
-from pathlib import Path
-try:
-    from PIL import Image
-except ImportError:
-    import subprocess, sys
-    subprocess.check_call([sys.executable, '-m', 'pip', 'install', 'pillow', '-q'])
-    from PIL import Image
-root = Path('assets/branding')
-root.mkdir(parents=True, exist_ok=True)
-for name, size in [('app_icon.png', 256), ('app_icon_256.png', 256), ('splash.png', (1280, 720))]:
-    path = root / name
-    if not path.exists() or path.stat().st_size < 32:
-        if isinstance(size, tuple):
-            Image.new('RGB', size, (247, 247, 245)).save(path)
-        else:
-            Image.new('RGBA', (size, size), (10, 12, 16, 255)).save(path)
-        print('created', path)
-    else:
-        print('present', path, path.stat().st_size)
-PY
+          PNG='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII='
+          for asset in app_icon.png app_icon_256.png splash.png; do
+            if [ ! -s "assets/branding/$asset" ]; then
+              printf '%s' "$PNG" | base64 -d > "assets/branding/$asset"
+            fi
+          done
 
       - name: Flutter pub get
         run: flutter pub get
 
-      - name: Generate code (optional)
-        run: |
-          if grep -q "build_runner" pubspec.yaml; then
-            dart run build_runner build --delete-conflicting-outputs || true
-          fi
+      - name: Generate code
+        run: dart run build_runner build --delete-conflicting-outputs
 
       - name: Analyze
         run: flutter analyze --no-fatal-infos
-        continue-on-error: true
 
       - name: Test
         run: flutter test
-        continue-on-error: true
 
   build-windows:
     name: Build Windows EXE
@@ -94,37 +75,19 @@ PY
         shell: bash
         run: |
           mkdir -p assets/branding
-          python - <<'PY'
-from pathlib import Path
-try:
-    from PIL import Image
-except ImportError:
-    import subprocess, sys
-    subprocess.check_call([sys.executable, '-m', 'pip', 'install', 'pillow', '-q'])
-    from PIL import Image
-root = Path('assets/branding')
-root.mkdir(parents=True, exist_ok=True)
-for name, size in [('app_icon.png', 256), ('app_icon_256.png', 256), ('splash.png', (1280, 720))]:
-    path = root / name
-    if not path.exists() or path.stat().st_size < 32:
-        if isinstance(size, tuple):
-            Image.new('RGB', size, (247, 247, 245)).save(path)
-        else:
-            Image.new('RGBA', (size, size), (10, 12, 16, 255)).save(path)
-        print('created', path)
-    else:
-        print('present', path, path.stat().st_size)
-PY
+          PNG='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII='
+          for asset in app_icon.png app_icon_256.png splash.png; do
+            if [ ! -s "assets/branding/$asset" ]; then
+              printf '%s' "$PNG" | base64 -d > "assets/branding/$asset"
+            fi
+          done
 
       - name: Flutter pub get
         run: flutter pub get
 
-      - name: Generate code (optional)
+      - name: Generate code
         shell: bash
-        run: |
-          if grep -q "build_runner" pubspec.yaml; then
-            dart run build_runner build --delete-conflicting-outputs || true
-          fi
+        run: dart run build_runner build --delete-conflicting-outputs
 
       - name: Build Windows release
         run: flutter build windows --release
