@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../../core/clock.dart';
-import '../../../core/l10n/app_strings.dart';
 import '../../../core/result/result.dart';
 import '../../../data/providers.dart';
 import '../../../design/design.dart';
