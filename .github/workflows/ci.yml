@@ -1,0 +1,133 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: "3.24.5"
+
+jobs:
+  analyze-and-test:
+    name: Analyze & Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Flutter pub get
+        run: flutter pub get
+
+      - name: Generate code (if build_runner present)
+        run: |
+          if grep -q "build_runner" pubspec.yaml; then
+            dart run build_runner build --delete-conflicting-outputs || true
+          fi
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Test
+        run: flutter test
+
+  build-windows:
+    name: Build Windows EXE
+    runs-on: windows-latest
+    needs: analyze-and-test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Enable Windows desktop
+        run: flutter config --enable-windows-desktop
+
+      - name: Ensure Windows platform folder
+        shell: bash
+        run: |
+          if [ ! -d windows ]; then
+            flutter create . --platforms=windows --project-name pilotage
+          fi
+
+      - name: Flutter pub get
+        run: flutter pub get
+
+      - name: Generate code (if build_runner present)
+        shell: bash
+        run: |
+          if grep -q "build_runner" pubspec.yaml; then
+            dart run build_runner build --delete-conflicting-outputs || true
+          fi
+
+      - name: Build Windows release
+        run: flutter build windows --release
+
+      - name: Package artifact
+        shell: bash
+        run: |
+          mkdir -p dist
+          if [ -d build/windows/x64/runner/Release ]; then
+            cp -r build/windows/x64/runner/Release dist/Pilotage
+          elif [ -d build/windows/runner/Release ]; then
+            cp -r build/windows/runner/Release dist/Pilotage
+          else
+            echo "Release folder not found"; find build -type d -name Release 2>/dev/null || true
+            exit 1
+          fi
+          ls -la dist/Pilotage
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: pilotage-windows-release
+          path: dist/Pilotage
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: GitHub Release (tags only)
+    runs-on: windows-latest
+    needs: build-windows
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    steps:
+      - name: Download artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: pilotage-windows-release
+          path: Pilotage
+
+      - name: Zip build
+        shell: bash
+        run: |
+          cd Pilotage && 7z a -tzip ../pilotage-windows-${{ github.ref_name }}.zip .
+          ls -la ../pilotage-windows-*.zip
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: pilotage-windows-${{ github.ref_name }}.zip
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
