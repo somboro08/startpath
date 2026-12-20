@@ -215,7 +215,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     AppButton(
                       label: AppStrings.cancel,
                       variant: AppButtonVariant.discrete,
-                      onPressed: () => context.go('/dev'),
+                      onPressed: () => context.go('/shell'),
                     ),
                     const Spacer(),
                     if (step > 0)
