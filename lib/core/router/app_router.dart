@@ -3,14 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../data/demo_actions.dart';
-import '../../data/providers.dart';
 import '../../data/repositories/memory_repositories.dart';
 import '../../design/design.dart';
 import '../../features/design/design_screen.dart';
 import '../../features/motion/motion_screen.dart';
 import '../../features/shell/shell_screen.dart';
 import '../../features/onboarding/onboarding_screen.dart';
-import '../../features/settings/settings_screen.dart';
 import '../l10n/app_strings.dart';
 
 /// Placeholder screens for the six main spaces (filled by later prompts).
