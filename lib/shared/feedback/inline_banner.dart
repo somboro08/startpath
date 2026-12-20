@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../design/design.dart';
-import '../buttons/app_button.dart';
 
 class InlineBanner extends StatelessWidget {
   const InlineBanner({
