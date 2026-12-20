@@ -88,7 +88,6 @@ final windowRegistryProvider = Provider<WindowRegistry>((ref) {
 
 final uiStateRepositoryProvider = Provider<UiStateRepository>((ref) {
   final repo = DriftUiStateRepository(ref.watch(localDatabaseProvider));
-  ref.onDispose(repo.dispose);
   return repo;
 });
 
