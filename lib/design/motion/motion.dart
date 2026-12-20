@@ -1,3 +1,12 @@
+export 'app_fade_in.dart';
+export 'app_slide_fade.dart';
+export 'app_stagger.dart';
+export 'app_expand.dart';
+export 'app_count_up.dart';
+export 'app_pressable.dart';
+export 'app_skeleton.dart';
+export 'page_transitions.dart';
+
 import 'package:flutter/animation.dart';
 import 'package:flutter/widgets.dart';
 
@@ -80,13 +89,3 @@ Curve effectiveCurve(BuildContext context, Curve normal) {
 bool animationsDisabled(BuildContext context) {
   return MediaQuery.maybeOf(context)?.disableAnimations ?? false;
 }
-
-// Re-exports of motion widgets for convenient import of motion.dart
-export 'app_fade_in.dart';
-export 'app_slide_fade.dart';
-export 'app_stagger.dart';
-export 'app_expand.dart';
-export 'app_count_up.dart';
-export 'app_pressable.dart';
-export 'app_skeleton.dart';
-export 'page_transitions.dart';
