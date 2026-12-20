@@ -5,7 +5,6 @@ import '../core/windows/ui_state.dart';
 import '../core/windows/window_registry.dart';
 import '../services/services.dart';
 import '../services/window/window_service.dart';
-import 'repositories/memory_repositories.dart';
 import 'local/local_database.dart';
 import 'local/drift_repositories.dart';
 import 'repositories/repository_interfaces.dart';
