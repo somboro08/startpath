@@ -1,6 +1,8 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/l10n/app_strings.dart';
 import '../../data/demo_actions.dart';
 import '../../data/repositories/memory_repositories.dart';
 import '../../design/design.dart';
