@@ -16,7 +16,7 @@ abstract class DriftRepositoryBase {
   T decode<T>(LocalRecord row) =>
       decodeEntity(row.entityType, row.payload) as T;
 
-  Stream<List<T>> watch<T>(String type, {String? parentId}) =>
+  Stream<List<T>> watchRecordsOf<T>(String type, {String? parentId}) =>
       db.watchRecords(type, parentId: parentId)
           .map((rows) => rows.map(decode<T>).toList());
 
@@ -43,7 +43,7 @@ class DriftProjectRepository extends DriftRepositoryBase
     implements ProjectRepository {
   DriftProjectRepository(super.db);
   @override
-  Stream<Project?> watchCurrent() => watch<Project>('project', parentId: 'current')
+  Stream<Project?> watchCurrent() => watchRecordsOf<Project>('project', parentId: 'current')
       .map((items) => items.isEmpty ? null : items.first);
   @override
   Future<Project?> getCurrent() async {
@@ -59,7 +59,7 @@ class DriftMemberRepository extends DriftRepositoryBase
     implements MemberRepository {
   DriftMemberRepository(super.db);
   @override
-  Stream<List<Member>> watchByProject(String id) => watch<Member>('member', parentId: id);
+  Stream<List<Member>> watchByProject(String id) => watchRecordsOf<Member>('member', parentId: id);
   @override
   Future<List<Member>> listByProject(String id) => list<Member>('member', parentId: id);
   @override
@@ -74,7 +74,7 @@ class DriftMemberRepository extends DriftRepositoryBase
 class DriftStageRepository extends DriftRepositoryBase implements StageRepository {
   DriftStageRepository(super.db);
   @override
-  Stream<List<Stage>> watchByProject(String id) => watch<Stage>('stage', parentId: id)
+  Stream<List<Stage>> watchByProject(String id) => watchRecordsOf<Stage>('stage', parentId: id)
       .map((items) => items..sort((a, b) => a.order.compareTo(b.order)));
   @override
   Future<List<Stage>> listByProject(String id) async {
@@ -103,7 +103,7 @@ class DriftNeedRepository extends DriftRepositoryBase implements NeedRepository 
   DriftNeedRepository(super.db);
   @override
   Stream<List<Need>> watchByParent(NeedParentType type, String id) =>
-      watch<Need>('need', parentId: id).map((items) =>
+      watchRecordsOf<Need>('need', parentId: id).map((items) =>
           items.where((item) => item.parentType == type).toList());
   @override
   Future<List<Need>> listByParent(NeedParentType type, String id) async =>
@@ -119,9 +119,9 @@ class DriftNeedRepository extends DriftRepositoryBase implements NeedRepository 
 class DriftTaskRepository extends DriftRepositoryBase implements TaskRepository {
   DriftTaskRepository(super.db);
   @override
-  Stream<List<Task>> watchByStage(String id) => watch<Task>('task', parentId: id);
+  Stream<List<Task>> watchByStage(String id) => watchRecordsOf<Task>('task', parentId: id);
   @override
-  Stream<List<Task>> watchByAssignee(String id) => watch<Task>('task')
+  Stream<List<Task>> watchByAssignee(String id) => watchRecordsOf<Task>('task')
       .map((items) => items.where((item) => item.assigneeId == id).toList());
   @override
   Future<List<Task>> listByStage(String id) => list<Task>('task', parentId: id);
@@ -141,7 +141,7 @@ class DriftCommitmentRepository extends DriftRepositoryBase
   DriftCommitmentRepository(super.db);
   @override
   Stream<Commitment?> watchForMemberWeek(String memberId, DateTime weekStart) =>
-      watch<Commitment>('commitment', parentId: memberId).map((items) {
+      watchRecordsOf<Commitment>('commitment', parentId: memberId).map((items) {
         for (final item in items) {
           if (weekKey(item.weekStart) == weekKey(weekStart)) return item;
         }
@@ -163,7 +163,7 @@ class DriftCommitmentRepository extends DriftRepositoryBase
 class DriftProofRepository extends DriftRepositoryBase implements ProofRepository {
   DriftProofRepository(super.db);
   @override
-  Stream<List<Proof>> watchByTask(String id) => watch<Proof>('proof', parentId: id);
+  Stream<List<Proof>> watchByTask(String id) => watchRecordsOf<Proof>('proof', parentId: id);
   @override
   Future<void> save(Proof value) =>
       saveRecord('proof', value.id, value, parentId: value.taskId);
@@ -173,7 +173,7 @@ class DriftJournalRepository extends DriftRepositoryBase implements JournalRepos
   DriftJournalRepository(super.db);
   @override
   Stream<List<JournalEntry>> watchAll({int limit = 50, int offset = 0}) =>
-      watch<JournalEntry>('journal').map((items) {
+      watchRecordsOf<JournalEntry>('journal').map((items) {
         items.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
         return items.skip(offset).take(limit).toList();
       });
@@ -186,7 +186,7 @@ class DriftInitiativeRepository extends DriftRepositoryBase
   DriftInitiativeRepository(super.db);
   @override
   Stream<List<Initiative>> watchByStage(String id) =>
-      watch<Initiative>('initiative', parentId: id);
+      watchRecordsOf<Initiative>('initiative', parentId: id);
   @override
   Future<Initiative?> get(String id) => super.readRecord<Initiative>('initiative', id);
   @override
@@ -197,7 +197,7 @@ class DriftInitiativeRepository extends DriftRepositoryBase
 class DriftContactRepository extends DriftRepositoryBase implements ContactRepository {
   DriftContactRepository(super.db);
   @override
-  Stream<List<Contact>> watchAll() => watch<Contact>('contact');
+  Stream<List<Contact>> watchAll() => watchRecordsOf<Contact>('contact');
   @override
   Future<Contact?> get(String id) => super.readRecord<Contact>('contact', id);
   @override
@@ -209,7 +209,7 @@ class DriftContactRepository extends DriftRepositoryBase implements ContactRepos
 class DriftDocumentRepository extends DriftRepositoryBase implements DocumentRepository {
   DriftDocumentRepository(super.db);
   @override
-  Stream<List<Document>> watchAll() => watch<Document>('document');
+  Stream<List<Document>> watchAll() => watchRecordsOf<Document>('document');
   @override
   Future<void> save(Document value) =>
       saveRecord('document', value.id, value, parentId: value.stageId);
@@ -219,7 +219,7 @@ class DriftBmcRepository extends DriftRepositoryBase implements BmcRepository {
   DriftBmcRepository(super.db);
   @override
   Stream<List<BmcVersion>> watchByProject(String id) =>
-      watch<BmcVersion>('bmc', parentId: id).map((items) {
+      watchRecordsOf<BmcVersion>('bmc', parentId: id).map((items) {
         items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
         return items;
       });
@@ -231,7 +231,7 @@ class DriftBmcRepository extends DriftRepositoryBase implements BmcRepository {
 class DriftPitchRepository extends DriftRepositoryBase implements PitchRepository {
   DriftPitchRepository(super.db);
   @override
-  Stream<List<Pitch>> watchAll() => watch<Pitch>('pitch');
+  Stream<List<Pitch>> watchAll() => watchRecordsOf<Pitch>('pitch');
   @override
   Future<Pitch?> get(String id) => super.readRecord<Pitch>('pitch', id);
   @override
@@ -243,7 +243,7 @@ class DriftPitchRepository extends DriftRepositoryBase implements PitchRepositor
 class DriftDossierRepository extends DriftRepositoryBase implements DossierRepository {
   DriftDossierRepository(super.db);
   @override
-  Stream<List<Dossier>> watchAll() => watch<Dossier>('dossier');
+  Stream<List<Dossier>> watchAll() => watchRecordsOf<Dossier>('dossier');
   @override
   Future<Dossier?> get(String id) => super.readRecord<Dossier>('dossier', id);
   @override
@@ -256,7 +256,7 @@ class DriftTransactionRepository extends DriftRepositoryBase
     implements TransactionRepository {
   DriftTransactionRepository(super.db);
   @override
-  Stream<List<Transaction>> watchAll() => watch<Transaction>('transaction').map((items) {
+  Stream<List<Transaction>> watchAll() => watchRecordsOf<Transaction>('transaction').map((items) {
     items.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
     return items;
   });
@@ -269,7 +269,7 @@ class DriftTransactionRepository extends DriftRepositoryBase
 class DriftUiStateRepository extends DriftRepositoryBase implements UiStateRepository {
   DriftUiStateRepository(super.db);
   @override
-  Stream<UiState> watch() => watch<UiState>('ui_state', parentId: 'main')
+  Stream<UiState> watch() => watchRecordsOf<UiState>('ui_state', parentId: 'main')
       .map((items) => items.isEmpty ? const UiState() : items.first);
   @override
   Future<UiState> get() async {
