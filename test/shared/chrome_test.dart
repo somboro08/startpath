@@ -50,7 +50,6 @@ void main() {
       const DocumentTabData(id: '1', label: 'Tab1'),
       const DocumentTabData(id: '2', label: 'Tab2'),
     ];
-    String? closed;
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -58,7 +57,7 @@ void main() {
             tabs: tabs,
             activeId: '1',
             onSelect: (_) {},
-            onClose: (id) => closed = id,
+            onClose: (_) {},
           ),
         ),
       ),
