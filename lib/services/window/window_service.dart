@@ -3,7 +3,6 @@ import 'dart:async';
 import '../../core/result/result.dart';
 import '../../core/windows/window_route.dart';
 import '../../core/windows/window_registry.dart';
-import '../../domain/enums/enums.dart';
 
 /// Single entry point for opening / focusing / closing windows.
 /// Screens never touch the multi-window package directly.
