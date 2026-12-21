@@ -74,6 +74,7 @@ abstract class JournalRepository {
 }
 
 abstract class InitiativeRepository {
+  Stream<List<Initiative>> watchAll();
   Stream<List<Initiative>> watchByStage(String stageId);
   Future<Initiative?> get(String id);
   Future<void> save(Initiative initiative);
