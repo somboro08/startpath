@@ -40,7 +40,12 @@ void main() {
     test('step 5 requires pact review', () {
       const d = OnboardingDraft(step: 5, pactReviewed: false);
       expect(d.validateCurrentStep(), isNotNull);
-      expect(d.copyWith(pactReviewed: true).validateCurrentStep(), isNull);
+      final reviewed = d.copyWith(
+        rolesAndShares: 'Coordination : Léa ; technique : Marc',
+        decisionRules: 'consensus',
+        pactReviewed: true,
+      );
+      expect(reviewed.validateCurrentStep(), isNull);
     });
   });
 }
