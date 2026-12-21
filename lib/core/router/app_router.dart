@@ -10,11 +10,16 @@ import '../../features/design/design_screen.dart';
 import '../../features/motion/motion_screen.dart';
 import '../../features/shell/shell_screen.dart';
 import '../../features/onboarding/onboarding_screen.dart';
+import '../../features/projects/project_home_screen.dart';
 
-/// Production entry: shell (empty -> create project). Demo seed only under /dev.
+/// Entry: liste des projets SQLite. Demo seed only under /dev.
 final appRouter = GoRouter(
-  initialLocation: '/shell',
+  initialLocation: '/projects',
   routes: [
+    GoRoute(
+      path: '/projects',
+      builder: (context, state) => const ProjectHomeScreen(),
+    ),
     GoRoute(
       path: '/dev',
       builder: (context, state) => const DevHubScreen(),
@@ -120,7 +125,7 @@ class _DevHubScreenState extends ConsumerState<DevHubScreen> {
                 Text(AppStrings.appName, style: AppText.display),
                 const SizedBox(height: AppSpace.sm),
                 Text(
-                  'Debug · donnees de demonstration (memoire, pas SQLite)',
+                  'Debug · demo memoire (pas SQLite)',
                   style: AppText.body.copyWith(color: AppColors.ink500),
                 ),
                 const SizedBox(height: AppSpace.md),
@@ -136,20 +141,10 @@ class _DevHubScreenState extends ConsumerState<DevHubScreen> {
                     child: Text(_status, style: AppText.chrome),
                   ),
                 const SizedBox(height: AppSpace.xl),
-                _btn(context, 'Application (SQLite)', '/shell'),
+                _btn(context, 'Projets (SQLite)', '/projects'),
+                _btn(context, 'Application', '/shell'),
                 _btn(context, 'Onboarding', '/onboarding'),
                 _btn(context, 'Design system', '/design'),
-                const SizedBox(height: AppSpace.lg),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton(
-                    onPressed: () async {
-                      await reloadDemoData(ref);
-                      setState(() => _status = _summary());
-                    },
-                    child: const Text('Recharger demo memoire'),
-                  ),
-                ),
               ],
             ),
           ),
