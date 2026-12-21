@@ -142,6 +142,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
       ),
       TreeNode(
           id: 'finances', label: AppStrings.finances, icon: AppIcons.finances),
+      TreeNode(id: 'settings', label: AppStrings.settings, icon: AppIcons.settings),
     ];
   }
 
