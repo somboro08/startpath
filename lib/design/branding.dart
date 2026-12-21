@@ -2,7 +2,7 @@
 class AppBranding {
   AppBranding._();
 
-  static const appName = 'Pilotage';
+  static const appName = 'Pilota';
   static const tagline = 'Le copilote de votre équipe fondatrice';
 
   static const iconAsset = 'assets/branding/app_icon.png';
