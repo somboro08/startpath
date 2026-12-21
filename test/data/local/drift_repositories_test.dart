@@ -67,6 +67,26 @@ void main() {
     expect(await tasks.listByStage('stage-1'), [task]);
   });
 
+  test('initiative watchAll emits updates after status changes', () async {
+    final repository = DriftInitiativeRepository(database);
+    final initiative = Initiative(
+      id: 'initiative-live',
+      stageId: 'stage-live',
+      kind: InitiativeKind.organize,
+      title: 'Atelier de cadrage',
+      status: InitiativeStatus.preparation,
+    );
+
+    await repository.save(initiative);
+    expect(await repository.watchAll().first, [initiative]);
+
+    final nextEmission = repository.watchAll().skip(1).first;
+    final updated = initiative.copyWith(status: InitiativeStatus.inProgress);
+    await repository.save(updated);
+
+    expect(await nextEmission, [updated]);
+  });
+
   test('deletions create sync tombstones and hide records from reads', () async {
     final repository = DriftContactRepository(database);
     final contact = Contact(
