@@ -360,6 +360,16 @@ class MemoryInitiativeRepository implements InitiativeRepository {
   final MemoryStore _store;
 
   @override
+  Stream<List<Initiative>> watchAll() async* {
+    yield _store.initiatives.values.toList();
+    await for (final event in _store.changes) {
+      if (event.entityType == 'initiative') {
+        yield _store.initiatives.values.toList();
+      }
+    }
+  }
+
+  @override
   Stream<List<Initiative>> watchByStage(String stageId) async* {
     yield _list(stageId);
     await for (final e in _store.changes) {
