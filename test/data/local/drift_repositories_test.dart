@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:pilotage/data/local/drift_repositories.dart';
@@ -78,13 +80,17 @@ void main() {
     );
 
     await repository.save(initiative);
-    expect(await repository.watchAll().first, [initiative]);
+    final changes = StreamIterator(repository.watchAll());
+    expect(await changes.moveNext(), isTrue);
+    expect(changes.current, [initiative]);
 
-    final nextEmission = repository.watchAll().skip(1).first;
     final updated = initiative.copyWith(status: InitiativeStatus.inProgress);
+    final nextEmission = changes.moveNext();
     await repository.save(updated);
 
-    expect(await nextEmission, [updated]);
+    expect(await nextEmission, isTrue);
+    expect(changes.current, [updated]);
+    await changes.cancel();
   });
 
   test('deletions create sync tombstones and hide records from reads', () async {
