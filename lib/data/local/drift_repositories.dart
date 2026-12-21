@@ -181,6 +181,8 @@ class DriftTaskRepository extends DriftRepositoryBase implements TaskRepository 
   Stream<List<Task>> watchByAssignee(String id) => watchRecordsOf<Task>('task')
       .map((items) => items.where((item) => item.assigneeId == id).toList());
   @override
+  Stream<List<Task>> watchAll() => watchRecordsOf<Task>('task');
+  @override
   Future<List<Task>> listByStage(String id) => list<Task>('task', parentId: id);
   @override
   Future<List<Task>> listAll() => list<Task>('task');
