@@ -10,9 +10,19 @@ class DataChangedEvent {
 }
 
 abstract class ProjectRepository {
+  /// All non-deleted projects in SQLite.
+  Stream<List<Project>> watchAll();
+  Future<List<Project>> listAll();
+
+  /// Active project for the session (may be null).
   Stream<Project?> watchCurrent();
   Future<Project?> getCurrent();
-  Future<void> save(Project project);
+
+  /// Persist project; [makeCurrent] marks it as the open project.
+  Future<void> save(Project project, {bool makeCurrent = true});
+
+  /// Switch active project without rewriting payload.
+  Future<void> setCurrent(String projectId);
 }
 
 abstract class MemberRepository {

@@ -6,10 +6,9 @@ import '../../domain/entities/entities.dart';
 import '../../domain/enums/enums.dart';
 import 'repository_interfaces.dart';
 
-/// In-memory store shared by all memory repositories.
-/// Will be replaced by Drift (P04 / multi-window) without changing screens.
 class MemoryStore {
   Project? project;
+  final projects = <String, Project>{};
   final members = <String, Member>{};
   final stages = <String, Stage>{};
   final needs = <String, Need>{};
@@ -36,6 +35,7 @@ class MemoryStore {
 
   void clear() {
     project = null;
+    projects.clear();
     members.clear();
     stages.clear();
     needs.clear();
@@ -63,11 +63,20 @@ final memoryStoreProvider = Provider<MemoryStore>((ref) {
   return store;
 });
 
-// --- Implementations ---
-
 class MemoryProjectRepository implements ProjectRepository {
   MemoryProjectRepository(this._store);
   final MemoryStore _store;
+
+  @override
+  Stream<List<Project>> watchAll() async* {
+    yield _store.projects.values.toList();
+    await for (final e in _store.changes) {
+      if (e.entityType == 'project') yield _store.projects.values.toList();
+    }
+  }
+
+  @override
+  Future<List<Project>> listAll() async => _store.projects.values.toList();
 
   @override
   Stream<Project?> watchCurrent() async* {
@@ -81,9 +90,19 @@ class MemoryProjectRepository implements ProjectRepository {
   Future<Project?> getCurrent() async => _store.project;
 
   @override
-  Future<void> save(Project project) async {
-    _store.project = project;
+  Future<void> save(Project project, {bool makeCurrent = true}) async {
+    _store.projects[project.id] = project;
+    if (makeCurrent) _store.project = project;
     _store.notify('project', project.id);
+  }
+
+  @override
+  Future<void> setCurrent(String projectId) async {
+    final p = _store.projects[projectId];
+    if (p != null) {
+      _store.project = p;
+      _store.notify('project', projectId);
+    }
   }
 }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/l10n/app_strings.dart';
 import '../../data/demo_actions.dart';
 import '../../data/repositories/memory_repositories.dart';
 import '../../design/design.dart';
@@ -9,28 +10,16 @@ import '../../features/design/design_screen.dart';
 import '../../features/motion/motion_screen.dart';
 import '../../features/shell/shell_screen.dart';
 import '../../features/onboarding/onboarding_screen.dart';
-import '../l10n/app_strings.dart';
+import '../../features/projects/project_home_screen.dart';
 
-/// Placeholder screens for the six main spaces (filled by later prompts).
-class PlaceholderScreen extends StatelessWidget {
-  const PlaceholderScreen({super.key, required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.contentSurface,
-      body: Center(
-        child: Text(title, style: AppText.title),
-      ),
-    );
-  }
-}
-
+/// Entry: liste des projets SQLite. Demo seed only under /dev.
 final appRouter = GoRouter(
-  initialLocation: '/dev',
+  initialLocation: '/projects',
   routes: [
+    GoRoute(
+      path: '/projects',
+      builder: (context, state) => const ProjectHomeScreen(),
+    ),
     GoRoute(
       path: '/dev',
       builder: (context, state) => const DevHubScreen(),
@@ -54,42 +43,42 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/home',
       builder: (context, state) =>
-          const PlaceholderScreen(title: AppStrings.home),
+          const ShellScreen(initialTabId: 'home', initialTabLabel: 'Accueil'),
     ),
     GoRoute(
       path: '/roadmap',
-      builder: (context, state) =>
-          const PlaceholderScreen(title: AppStrings.roadmap),
+      builder: (context, state) => const ShellScreen(
+          initialTabId: 'roadmap', initialTabLabel: 'Feuille de route'),
     ),
     GoRoute(
       path: '/workshops',
-      builder: (context, state) =>
-          const PlaceholderScreen(title: AppStrings.workshops),
+      builder: (context, state) => const ShellScreen(
+          initialTabId: 'workshops', initialTabLabel: 'Ateliers'),
     ),
     GoRoute(
       path: '/documents',
-      builder: (context, state) =>
-          const PlaceholderScreen(title: AppStrings.documents),
+      builder: (context, state) => const ShellScreen(
+          initialTabId: 'documents', initialTabLabel: 'Documents'),
     ),
     GoRoute(
       path: '/journal',
       builder: (context, state) =>
-          const PlaceholderScreen(title: AppStrings.journal),
+          const ShellScreen(initialTabId: 'journal', initialTabLabel: 'Journal'),
     ),
     GoRoute(
       path: '/team',
       builder: (context, state) =>
-          const PlaceholderScreen(title: AppStrings.team),
+          const ShellScreen(initialTabId: 'team', initialTabLabel: 'Equipe'),
     ),
     GoRoute(
       path: '/finances',
-      builder: (context, state) =>
-          const PlaceholderScreen(title: AppStrings.finances),
+      builder: (context, state) => const ShellScreen(
+          initialTabId: 'finances', initialTabLabel: 'Finances'),
     ),
     GoRoute(
       path: '/settings',
-      builder: (context, state) =>
-          const PlaceholderScreen(title: AppStrings.settings),
+      builder: (context, state) => const ShellScreen(
+          initialTabId: 'settings', initialTabLabel: 'Parametres'),
     ),
   ],
 );
@@ -116,10 +105,9 @@ class _DevHubScreenState extends ConsumerState<DevHubScreen> {
   String _summary() {
     final store = ref.read(memoryStoreProvider);
     final p = store.project;
-    if (p == null) return 'Base vide';
+    if (p == null) return 'Memoire vide (demo)';
     return '${p.name} · ${store.members.length} membres · '
-        '${store.stages.length} étapes · ${store.tasks.length} tâches · '
-        '${store.journal.length} entrées journal';
+        '${store.stages.length} etapes · ${store.tasks.length} taches';
   }
 
   @override
@@ -137,7 +125,7 @@ class _DevHubScreenState extends ConsumerState<DevHubScreen> {
                 Text(AppStrings.appName, style: AppText.display),
                 const SizedBox(height: AppSpace.sm),
                 Text(
-                  'Debug · données de démonstration',
+                  'Debug · demo memoire (pas SQLite)',
                   style: AppText.body.copyWith(color: AppColors.ink500),
                 ),
                 const SizedBox(height: AppSpace.md),
@@ -153,39 +141,10 @@ class _DevHubScreenState extends ConsumerState<DevHubScreen> {
                     child: Text(_status, style: AppText.chrome),
                   ),
                 const SizedBox(height: AppSpace.xl),
+                _btn(context, 'Projets (SQLite)', '/projects'),
+                _btn(context, 'Application', '/shell'),
+                _btn(context, 'Onboarding', '/onboarding'),
                 _btn(context, 'Design system', '/design'),
-                _btn(context, 'Motion system', '/motion'),
-                const SizedBox(height: AppSpace.lg),
-                _btn(context, AppStrings.home, '/home'),
-                _btn(context, AppStrings.roadmap, '/roadmap'),
-                _btn(context, AppStrings.workshops, '/workshops'),
-                _btn(context, AppStrings.documents, '/documents'),
-                _btn(context, AppStrings.journal, '/journal'),
-                _btn(context, AppStrings.team, '/team'),
-                const SizedBox(height: AppSpace.xl),
-                Text('Données de démo', style: AppText.heading),
-                const SizedBox(height: AppSpace.sm),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton(
-                    onPressed: () async {
-                      await reloadDemoData(ref);
-                      setState(() => _status = _summary());
-                    },
-                    child: const Text('Recharger les données de démonstration'),
-                  ),
-                ),
-                const SizedBox(height: AppSpace.sm),
-                SizedBox(
-                  width: double.infinity,
-                  child: TextButton(
-                    onPressed: () async {
-                      await clearDemoData(ref);
-                      setState(() => _status = _summary());
-                    },
-                    child: const Text('Vider la base'),
-                  ),
-                ),
               ],
             ),
           ),

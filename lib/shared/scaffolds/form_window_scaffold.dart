@@ -7,8 +7,7 @@ import '../../design/design.dart';
 import '../../shared/buttons/app_button.dart';
 import '../../shared/structure/app_dialog.dart';
 
-/// Standard form window layout: scrollable body + fixed footer
-/// (Cancel + primary blue Validate). Handles Esc and dirty confirmation.
+/// Form dialog: scrollable body + footer. Safe inside [Dialog] (no Expanded).
 class FormWindowScaffold extends StatefulWidget {
   const FormWindowScaffold({
     super.key,
@@ -41,19 +40,40 @@ class FormWindowScaffold extends StatefulWidget {
 
 class _FormWindowScaffoldState extends State<FormWindowScaffold> {
   String? _error;
+  bool _busy = false;
 
   Future<void> _submit() async {
-    setState(() => _error = null);
-    final result = await widget.onSubmit();
-    if (!mounted) return;
-    result.when(
-      success: (_) {
-        Navigator.of(context).maybePop(true);
-      },
-      failure: (msg, _) {
-        setState(() => _error = msg);
-      },
-    );
+    if (_busy || widget.submitting) return;
+    setState(() {
+      _error = null;
+      _busy = true;
+    });
+    try {
+      final result = await widget.onSubmit();
+      if (!mounted) return;
+      result.when(
+        success: (_) {
+          // Pop the dialog route with true (success).
+          final nav = Navigator.of(context, rootNavigator: true);
+          if (nav.canPop()) {
+            nav.pop(true);
+          }
+        },
+        failure: (msg, _) {
+          setState(() {
+            _error = msg;
+            _busy = false;
+          });
+        },
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.toString();
+          _busy = false;
+        });
+      }
+    }
   }
 
   Future<void> _cancel() async {
@@ -73,14 +93,19 @@ class _FormWindowScaffoldState extends State<FormWindowScaffold> {
         await _submit();
         return;
       }
-      // secondary pops with null — treat as discard
     }
     widget.onCancel?.call();
-    if (mounted) Navigator.of(context).maybePop(false);
+    if (mounted) {
+      final nav = Navigator.of(context, rootNavigator: true);
+      if (nav.canPop()) nav.pop(false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final busy = _busy || widget.submitting;
+    final maxH = MediaQuery.sizeOf(context).height * 0.85;
+
     return Shortcuts(
       shortcuts: const {
         SingleActivator(LogicalKeyboardKey.escape): DismissIntent(),
@@ -97,25 +122,27 @@ class _FormWindowScaffoldState extends State<FormWindowScaffold> {
           ),
           ActivateIntent: CallbackAction<ActivateIntent>(
             onInvoke: (_) {
-              if (!widget.submitting) _submit();
+              if (!busy) _submit();
               return null;
             },
           ),
         },
         child: Material(
           color: AppColors.paper,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: widget.width,
-                minWidth: 420,
-                maxHeight: MediaQuery.sizeOf(context).height * 0.9,
-              ),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          clipBehavior: Clip.antiAlias,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: widget.width,
+              minWidth: 420,
+              maxHeight: maxH,
+            ),
+            child: IntrinsicHeight(
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Title bar
-                  Container(
+                  Padding(
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
                     child: Text(widget.title, style: AppText.title),
                   ),
@@ -128,14 +155,12 @@ class _FormWindowScaffoldState extends State<FormWindowScaffold> {
                             .copyWith(color: AppColors.danger600),
                       ),
                     ),
-                  // Body
-                  Expanded(
+                  Flexible(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
                       child: widget.child,
                     ),
                   ),
-                  // Footer
                   Container(
                     padding: const EdgeInsets.symmetric(
                         horizontal: 16, vertical: 12),
@@ -152,14 +177,14 @@ class _FormWindowScaffoldState extends State<FormWindowScaffold> {
                         AppButton(
                           label: widget.cancelLabel ?? AppStrings.cancel,
                           variant: AppButtonVariant.secondary,
-                          onPressed: widget.submitting ? null : _cancel,
+                          onPressed: busy ? null : _cancel,
                         ),
                         const SizedBox(width: 8),
                         AppButton(
                           label: widget.submitLabel ?? AppStrings.validate,
                           variant: AppButtonVariant.primary,
-                          loading: widget.submitting,
-                          onPressed: widget.submitting ? null : _submit,
+                          loading: busy,
+                          onPressed: busy ? null : _submit,
                         ),
                       ],
                     ),

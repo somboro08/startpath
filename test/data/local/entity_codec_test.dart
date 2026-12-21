@@ -1,0 +1,57 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pilotage/core/windows/ui_state.dart';
+import 'package:pilotage/data/local/entity_codec.dart';
+import 'package:pilotage/domain/entities/entities.dart';
+import 'package:pilotage/domain/enums/enums.dart';
+
+void main() {
+  test('all persisted domain payloads round-trip without losing fields', () {
+    final now = DateTime.utc(2026, 12, 20, 12);
+    final values = <(String, Object)>[
+      ('stage', Stage(id: 's', projectId: 'p', order: 2, name: 'Prototype',
+        objective: 'Tester', status: StageStatus.inProgress, passCondition: '5 tests')),
+      ('need', Need(id: 'n', parentType: NeedParentType.initiative, parentId: 'i',
+        category: NeedCategory.contact, label: 'Mentor', status: NeedStatus.available,
+        dueDate: now)),
+      ('commitment', Commitment(id: 'c', memberId: 'm', weekStart: now,
+        taskIds: const ['t1', 't2'])),
+      ('proof', Proof(id: 'pr', taskId: 't', kind: ProofKind.link,
+        content: 'https://example.test', createdAt: now)),
+      ('journal', JournalEntry(id: 'j', kind: JournalKind.decision, title: 'Choix',
+        summary: 'Résumé', linkedEntityType: 'task', linkedEntityId: 't', occurredAt: now)),
+      ('initiative', Initiative(id: 'i', stageId: 's', kind: InitiativeKind.organize,
+        title: 'Atelier', status: InitiativeStatus.ready, date: now,
+        why: 'Pourquoi', how: 'Comment', expectedBenefit: 'Impact',
+        outcomeBenefit: 'Résultat', progressImpact: 'Avancée', summary: 'Note')),
+      ('contact', Contact(id: 'co', name: 'Nom', status: ContactStatus.engaged,
+        organization: 'Organisation', roleTitle: 'Rôle', channel: 'email',
+        sourceInitiativeId: 'i', nextFollowUp: now, notes: 'Note')),
+      ('document', Document(id: 'd', name: 'Document', kind: 'pdf', createdBy: 'm',
+        stageId: 's', versions: [DocumentVersion(id: 'v', createdAt: now,
+          label: 'v1', contentPath: 'docs/v1.pdf')],
+        recipients: [DocumentRecipient(name: 'Équipe', sentAt: now, note: 'Pour avis')])),
+      ('bmc', BmcVersion(id: 'b', projectId: 'p', createdAt: now, label: 'V1',
+        blocks: const [BmcBlock(key: 'valueProposition', text: 'Valeur',
+          status: BmcBlockStatus.verified)])),
+      ('pitch', Pitch(id: 'pi', kind: PitchKind.investor, durationSeconds: 60,
+        versions: [PitchVersion(id: 'pv', text: 'Pitch', slidePlan: const ['Intro'],
+          createdAt: now)])),
+      ('dossier', Dossier(id: 'ds', kind: DossierKind.grant, targetName: 'Programme',
+        deadline: now, sections: const {'impact': 'Impact attendu'},
+        sourceEntries: const ['j1'])),
+      ('transaction', Transaction(id: 'tx', kind: TransactionKind.expense,
+        amountMinor: 250000, currency: 'XOF', stageId: 's', memberId: 'm',
+        note: 'Déplacement', occurredAt: now)),
+      ('ui_state', const UiState(zoom: 1.2, density: UiDensity.compact,
+        reduceAnimations: true, openTabs: ['home', 'roadmap'],
+        windowBounds: {'main': '0,0,1200,800'})),
+    ];
+
+    for (final (type, value) in values) {
+      final json = jsonEncode(encodeEntity(value));
+      expect(decodeEntity(type, json), value, reason: 'round-trip for $type');
+    }
+  });
+}

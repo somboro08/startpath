@@ -40,7 +40,7 @@ jobs:
         run: flutter pub get
 
       - name: Generate code
-        timeout-minutes: 10
+        timeout-minutes: 20
         run: dart run build_runner build --delete-conflicting-outputs
 
       # Flutter analyze exits non-zero for warnings/info too. Keep those visible,
@@ -61,8 +61,8 @@ jobs:
           fi
 
       - name: Test
-        run: flutter test
-        continue-on-error: true
+        timeout-minutes: 15
+        run: flutter test --reporter expanded
 
   build-windows:
     name: Build Windows EXE
