@@ -111,7 +111,20 @@ jobs:
         timeout-minutes: 10
         run: dart run build_runner build --delete-conflicting-outputs
 
+      - name: Verify Visual Studio toolchain
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          if (!(Test-Path $vswhere)) { throw "vswhere.exe not found; Visual Studio Build Tools are unavailable." }
+          $installation = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$installation) { throw "Visual Studio C++ build tools were not found." }
+          Write-Host "Using Visual Studio installation: $installation"
+          Get-ChildItem "$installation\VC\Tools\MSVC" | Select-Object -ExpandProperty Name
+
       - name: Build Windows release
+        env:
+          CMAKE_GENERATOR: Visual Studio 17 2022
+          CMAKE_GENERATOR_PLATFORM: x64
         run: flutter build windows --release
 
       - name: Package artifact
