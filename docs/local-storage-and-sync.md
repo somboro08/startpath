@@ -1,4 +1,4 @@
-# Stockage local et synchronisation — StartPath
+# Stockage local et synchronisation — Pilota
 
 ## Architecture actuelle
 
