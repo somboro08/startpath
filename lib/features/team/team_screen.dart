@@ -417,42 +417,145 @@ class _LoadTab extends ConsumerWidget {
   }
 }
 
-class _PactTab extends StatelessWidget {
+class _PactTab extends ConsumerStatefulWidget {
   const _PactTab();
 
   @override
+  ConsumerState<_PactTab> createState() => _PactTabState();
+}
+
+class _PactTabState extends ConsumerState<_PactTab> {
+  final _rolesCtrl = TextEditingController();
+  final _decisionsCtrl = TextEditingController();
+  final _departureCtrl = TextEditingController();
+  String? _loadedProjectId;
+  bool _reviewed = false;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _rolesCtrl.dispose();
+    _decisionsCtrl.dispose();
+    _departureCtrl.dispose();
+    super.dispose();
+  }
+
+  void _loadProject(Project project) {
+    if (_loadedProjectId == project.id) return;
+    _loadedProjectId = project.id;
+    _rolesCtrl.text = project.pactRolesAndShares;
+    _decisionsCtrl.text = project.pactDecisionRules;
+    _departureCtrl.text = project.pactDepartureRules;
+    _reviewed = project.pactReviewed;
+  }
+
+  Future<void> _save(Project project) async {
+    setState(() => _saving = true);
+    final result = await Result.guard(() async {
+      final updated = project.copyWith(
+        pactRolesAndShares: _rolesCtrl.text.trim(),
+        pactDecisionRules: _decisionsCtrl.text.trim(),
+        pactDepartureRules: _departureCtrl.text.trim(),
+        pactReviewed: _reviewed,
+      );
+      await ref.read(projectRepositoryProvider).save(updated);
+      await ref.read(journalRepositoryProvider).add(JournalEntry(
+            id: _uuid.v4(),
+            kind: JournalKind.decision,
+            title: 'Pacte d\'équipe mis à jour',
+            summary: 'Rôles, règles de décision et règles de départ',
+            linkedEntityType: 'project',
+            linkedEntityId: project.id,
+            occurredAt: ref.read(clockProvider).now(),
+          ));
+    }, fallback: 'Enregistrement du pacte impossible.');
+    if (!mounted) return;
+    setState(() => _saving = false);
+    result.when(
+      success: (_) => AppToast.show(context, message: 'Pacte enregistré'),
+      failure: (msg, _) => AppToast.show(context, message: msg),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: AppSizes.maxReadingWidth),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Pacte d\'équipe', style: AppText.title),
-            const SizedBox(height: 8),
-            Text(
-              'Ce pacte n\'a pas de valeur juridique ; faites-le valider si nécessaire.',
-              style: AppText.caption.copyWith(color: AppColors.ink500),
+    return StreamBuilder<Project?>(
+      stream: ref.watch(projectRepositoryProvider).watchCurrent(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const Center(
+            child: InlineBanner(
+              isError: true,
+              message: 'Pacte indisponible.',
             ),
-            const SizedBox(height: 16),
-            Text('1. Rôles et parts', style: AppText.heading),
-            Text(
-              'Définis lors de l\'onboarding — modifiable prochainement.',
-              style: AppText.body,
+          );
+        }
+        final project = snapshot.data;
+        if (project == null) {
+          return const EmptyState(
+            title: 'Aucun projet',
+            message: 'Chargez un projet pour consulter son pacte.',
+          );
+        }
+        _loadProject(project);
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AppSizes.maxReadingWidth),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Pacte d\'équipe', style: AppText.title),
+                const SizedBox(height: 8),
+                Text(
+                  'Un cadre de collaboration à relire et mettre à jour ensemble. Ce document n\'a pas de valeur juridique ; faites-le valider si nécessaire.',
+                  style: AppText.caption.copyWith(color: AppColors.ink500),
+                ),
+                const SizedBox(height: 20),
+                AppTextArea(
+                  controller: _rolesCtrl,
+                  label: '1. Rôles et parts',
+                  hint: 'Responsabilités, périmètres, répartition éventuelle des parts…',
+                  minLines: 3,
+                  maxLines: 7,
+                ),
+                const SizedBox(height: 16),
+                AppTextArea(
+                  controller: _decisionsCtrl,
+                  label: '2. Règles de décision',
+                  hint: 'Consensus, majorité, arbitrage, décisions réservées…',
+                  minLines: 2,
+                  maxLines: 5,
+                ),
+                const SizedBox(height: 16),
+                AppTextArea(
+                  controller: _departureCtrl,
+                  label: '3. Départ ou indisponibilité d’un membre',
+                  hint: 'Préavis, transfert des responsabilités, accès et continuité…',
+                  minLines: 2,
+                  maxLines: 5,
+                ),
+                const SizedBox(height: 12),
+                AppCheckbox(
+                  value: _reviewed,
+                  label: 'Le pacte a été relu par les membres concernés',
+                  onChanged: (value) => setState(() => _reviewed = value ?? false),
+                ),
+                const SizedBox(height: 16),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: AppButton(
+                    label: 'Enregistrer le pacte',
+                    variant: AppButtonVariant.primary,
+                    loading: _saving,
+                    onPressed: _saving ? null : () => _save(project),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
-            Text('2. Règles de décision', style: AppText.heading),
-            Text('Consensus, majorité ou coordination.', style: AppText.body),
-            const SizedBox(height: 12),
-            Text('3. Règles de départ', style: AppText.heading),
-            Text(
-              'Ce qu\'il se passe si un membre quitte l\'équipe.',
-              style: AppText.body,
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }
