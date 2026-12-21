@@ -74,6 +74,12 @@ class OnboardingDraft extends Equatable {
         }
         return null;
       case 5: // pact
+        if (rolesAndShares.trim().isEmpty) {
+          return 'Indiquez les rôles et parts (même brièvement).';
+        }
+        if (decisionRules.trim().isEmpty) {
+          return 'Indiquez les règles de décision.';
+        }
         if (!pactReviewed) return 'Cochez la case de relecture du pacte.';
         return null;
       default:
@@ -114,7 +120,7 @@ class OnboardingMember extends Equatable {
     String? name,
     String? email,
     String? role,
-    int? weeklyHours,
+    String? weeklyHours,
   }) {
     return OnboardingMember(
       name: name ?? this.name,
