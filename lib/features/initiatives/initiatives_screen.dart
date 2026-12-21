@@ -28,6 +28,13 @@ class _InitiativesScreenState extends ConsumerState<InitiativesScreen> {
   String? _selectedId;
   String? _error;
   InitiativeStatus? _statusFilter;
+  late final Stream<List<Initiative>> _initiativeStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _initiativeStream = ref.read(initiativeRepositoryProvider).watchAll();
+  }
 
   Future<void> _create() async {
     final titleCtrl = TextEditingController();
@@ -271,7 +278,7 @@ class _InitiativesScreenState extends ConsumerState<InitiativesScreen> {
 
             // Watch first stage and merge — simple approach: parallel streams via FutureBuilder on list
             return StreamBuilder<List<Initiative>>(
-              stream: ref.watch(initiativeRepositoryProvider).watchAll(),
+              stream: _initiativeStream,
               builder: (context, iniSnap) {
                 if (iniSnap.hasError) {
                   return _errorBody('Initiatives indisponibles.');
