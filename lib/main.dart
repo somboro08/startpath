@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/router/app_router.dart';
-import 'data/demo_actions.dart';
 import 'design/branding.dart';
 import 'design/design.dart';
 import 'features/splash/splash_screen.dart';
@@ -21,18 +20,6 @@ class PilotageApp extends ConsumerStatefulWidget {
 
 class _PilotageAppState extends ConsumerState<PilotageApp> {
   bool _showSplash = true;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      try {
-        await ensureDemoData(ref);
-      } catch (e, st) {
-        debugPrint('Demo seed failed: $e\n$st');
-      }
-    });
-  }
 
   void _onSplashFinished() {
     if (!_showSplash) return;

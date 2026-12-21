@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/errors/app_exception.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/result/result.dart';
 import '../../data/providers.dart';
-import '../../data/demo_actions.dart';
 import '../../design/design.dart';
 import '../../domain/entities/entities.dart';
 import '../../domain/enums/enums.dart';
@@ -26,18 +25,23 @@ import '../workshops/design_thinking/design_thinking_screen.dart';
 import '../roadmap/roadmap_screen.dart';
 
 class ShellScreen extends ConsumerStatefulWidget {
-  const ShellScreen({super.key});
+  const ShellScreen({
+    super.key,
+    this.initialTabId = 'home',
+    this.initialTabLabel = 'Accueil',
+  });
+
+  final String initialTabId;
+  final String initialTabLabel;
 
   @override
   ConsumerState<ShellScreen> createState() => _ShellScreenState();
 }
 
 class _ShellScreenState extends ConsumerState<ShellScreen> {
-  String? _selectedNavId = 'home';
-  final List<DocumentTabData> _tabs = [
-    const DocumentTabData(id: 'home', label: 'Accueil'),
-  ];
-  String? _activeTabId = 'home';
+  String? _selectedNavId;
+  final List<DocumentTabData> _tabs = [];
+  String? _activeTabId;
   double _navWidth = AppSizes.navDefault;
   bool _navVisible = true;
   String? _loadError;
@@ -45,23 +49,18 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedNavId = widget.initialTabId;
+    _activeTabId = widget.initialTabId;
+    _tabs.add(
+        DocumentTabData(id: widget.initialTabId, label: widget.initialTabLabel));
     WidgetsBinding.instance.addPostFrameCallback((_) => _bootstrap());
   }
 
+  /// Empty SQLite is valid — show create-project empty state, not an error.
   Future<void> _bootstrap() async {
     final result = await Result.guard(() async {
-      await ensureDemoData(ref);
-      var project = await ref.read(projectRepositoryProvider).getCurrent();
-      if (project == null) {
-        await reloadDemoData(ref);
-        project = await ref.read(projectRepositoryProvider).getCurrent();
-      }
-      if (project == null) {
-        throw const AppException('error.notFound',
-            details: 'Aucun projet apres chargement demo.');
-      }
-      return project;
-    }, fallback: 'Impossible de charger le projet.');
+      return ref.read(projectRepositoryProvider).getCurrent();
+    }, fallback: 'Impossible de lire la base locale.');
 
     if (!mounted) return;
     result.when(
@@ -126,7 +125,8 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
           TreeNode(id: '5w', label: '5 pourquoi'),
         ],
       ),
-      TreeNode(id: 'documents', label: AppStrings.documents, icon: AppIcons.documents),
+      TreeNode(
+          id: 'documents', label: AppStrings.documents, icon: AppIcons.documents),
       TreeNode(id: 'dossiers', label: 'Dossiers', icon: AppIcons.documents),
       TreeNode(id: 'journal', label: AppStrings.journal, icon: AppIcons.journal),
       TreeNode(
@@ -140,7 +140,8 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
           TreeNode(id: 'network', label: 'Reseau'),
         ],
       ),
-      TreeNode(id: 'finances', label: AppStrings.finances, icon: AppIcons.finances),
+      TreeNode(
+          id: 'finances', label: AppStrings.finances, icon: AppIcons.finances),
       TreeNode(id: 'settings', label: AppStrings.settings, icon: AppIcons.settings),
     ];
   }
@@ -151,20 +152,27 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
           accelerator: 'F',
           items: [
             MenuEntry(
-                label: 'Nouveau projet',
-                shortcut: 'Ctrl+Shift+N',
-                onPressed: () => _openTab('settings', AppStrings.settings)),
+              label: 'Nouveau projet',
+              shortcut: 'Ctrl+Shift+N',
+              onPressed: () => context.go('/onboarding'),
+            ),
             MenuEntry(
-                label: 'Exporter le parcours (PDF)',
-                onPressed: () => _openTab('dossiers', 'Dossiers')),
+              label: 'Exporter le parcours (PDF)',
+              onPressed: () => _openTab('dossiers', 'Dossiers'),
+            ),
             MenuEntry.separator,
             MenuEntry(
-                label: 'Parametres',
-                onPressed: () => _openTab('settings', AppStrings.settings)),
+              label: 'Parametres',
+              onPressed: () => _openTab('settings', AppStrings.settings),
+            ),
             MenuEntry(
-                label: 'Quitter',
-                shortcut: 'Alt+F4',
-                onPressed: () => AppToast.show(context, message: 'Fermez la fenetre pour quitter')),
+              label: 'Quitter',
+              shortcut: 'Alt+F4',
+              onPressed: () => AppToast.show(
+                context,
+                message: 'Fermez la fenetre pour quitter',
+              ),
+            ),
           ],
         ),
         MenuBarItem(
@@ -172,52 +180,70 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
           accelerator: 'P',
           items: [
             MenuEntry(
-                label: 'Nouvelle tache',
-                shortcut: 'Ctrl+N',
-                onPressed: _newTask),
+              label: 'Nouvelle tache',
+              shortcut: 'Ctrl+N',
+              onPressed: _newTask,
+            ),
             MenuEntry(
-                label: 'Planifier la semaine',
-                onPressed: () => _openTab('week', 'Ma semaine')),
+              label: 'Planifier la semaine',
+              onPressed: () => _openTab('week', 'Ma semaine'),
+            ),
             MenuEntry(
-                label: 'Point hebdomadaire',
-                onPressed: () => _openTab('week', 'Ma semaine')),
+              label: 'Point hebdomadaire',
+              onPressed: () => _openTab('week', 'Ma semaine'),
+            ),
           ],
         ),
         MenuBarItem(
           label: 'Ateliers',
           items: [
-            MenuEntry(label: 'Business Model Canvas', onPressed: () => _openTab('bmc', 'BMC')),
-            MenuEntry(label: 'Pitchs', onPressed: () => _openTab('pitches', 'Pitchs')),
-            MenuEntry(label: '5 pourquoi', onPressed: () => _openTab('5w', '5 pourquoi')),
-            MenuEntry(label: 'Design thinking', onPressed: () => _openTab('dt', 'Design thinking')),
+            MenuEntry(
+                label: 'Business Model Canvas',
+                onPressed: () => _openTab('bmc', 'BMC')),
+            MenuEntry(
+                label: 'Pitchs',
+                onPressed: () => _openTab('pitches', 'Pitchs')),
+            MenuEntry(
+                label: '5 pourquoi',
+                onPressed: () => _openTab('5w', '5 pourquoi')),
+            MenuEntry(
+                label: 'Design thinking',
+                onPressed: () => _openTab('dt', 'Design thinking')),
           ],
         ),
         MenuBarItem(
           label: 'Aide',
           accelerator: 'H',
           items: [
-            MenuEntry(label: 'Raccourcis clavier', shortcut: 'F1', onPressed: _showShortcuts),
+            MenuEntry(label: 'Raccourcis', onPressed: _showShortcuts),
             MenuEntry(label: 'A propos', onPressed: _showAbout),
           ],
         ),
       ];
 
   Future<void> _newTask() async {
-    final titleCtrl = TextEditingController();
     final project = await ref.read(projectRepositoryProvider).getCurrent();
-    if (project == null || !mounted) return;
+    if (project == null) {
+      if (mounted) context.go('/onboarding');
+      return;
+    }
+    final titleCtrl = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Nouvelle tache'),
         content: TextField(
           controller: titleCtrl,
-          decoration: const InputDecoration(labelText: 'Titre'),
           autofocus: true,
+          decoration: const InputDecoration(labelText: 'Titre'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Creer')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Annuler')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Creer')),
         ],
       ),
     );
@@ -234,7 +260,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
       if (mounted) {
         result.when(
           success: (_) {
-            AppToast.show(context, message: 'Tache creee');
+            AppToast.show(context, message: 'Tache enregistree');
             _openTab('roadmap', AppStrings.roadmap);
           },
           failure: (m, _) => AppToast.show(context, message: m),
@@ -250,10 +276,10 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Raccourcis'),
         content: const Text(
-          'Ctrl+B \u2014 Navigation\nCtrl+N \u2014 Nouvelle tache\nCtrl+K \u2014 Journal\nEchap \u2014 Fermer un dialogue',
-        ),
+            'Ctrl+N \u2014 Nouvelle tache\nCtrl+Shift+N \u2014 Nouveau projet'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
         ],
       ),
     );
@@ -264,9 +290,11 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Pilotage'),
-        content: const Text('Copilote pour equipes fondatrices.\nVersion 0.1.0'),
+        content: const Text(
+            'Stockage local SQLite (startpath.sqlite).\nVersion 0.1.0'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
         ],
       ),
     );
@@ -284,7 +312,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
             body: Center(
               child: InlineBanner(
                 isError: true,
-                message: 'Erreur de chargement : ${snapshot.error}',
+                message: 'Erreur base locale : ${snapshot.error}',
                 actions: [
                   AppButton(
                     label: AppStrings.retry,
@@ -318,7 +346,8 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
 
                 final navPane = Container(
                   color: AppColors.chromeSurface,
-                  width: navMode == _NavMode.icons ? AppSizes.navCollapsed : null,
+                  width:
+                      navMode == _NavMode.icons ? AppSizes.navCollapsed : null,
                   child: AppTreeView(
                     nodes: tree,
                     selectedId: _selectedNavId,
@@ -418,7 +447,8 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                             AppIconButton(
                               icon: AppIcons.user,
                               tooltip: 'Parametres',
-                              onPressed: () => _openTab('settings', AppStrings.settings),
+                              onPressed: () =>
+                                  _openTab('settings', AppStrings.settings),
                             ),
                           ],
                         ),
@@ -437,21 +467,26 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                             : Row(
                                 children: [
                                   if (showNav && navMode == _NavMode.icons)
-                                    SizedBox(width: AppSizes.navCollapsed, child: navPane),
+                                    SizedBox(
+                                      width: AppSizes.navCollapsed,
+                                      child: navPane,
+                                    ),
                                   Expanded(child: content),
                                 ],
                               ),
                       ),
                       AppStatusBar(
                         left: Text(
-                          project == null ? AppStrings.offline : AppStrings.syncUpToDate,
+                          project == null
+                              ? 'SQLite local · aucun projet'
+                              : AppStrings.syncUpToDate,
                         ),
                         center: Text(
                           project == null
                               ? '\u2014'
-                              : 'Etape ${_stageNumber(project, stages)} / ${stages.length} \u00b7 S${_weekNumber()}',
+                              : 'Etape ${_stageNumber(project, stages)} / ${stages.length}',
                         ),
-                        right: const Text('100 %'),
+                        right: const Text('local'),
                       ),
                     ],
                   ),
@@ -468,32 +503,38 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
     if (project == null) {
       return EmptyState(
         title: 'Aucun projet',
-        message: 'Chargez les donnees de demonstration AgriLink.',
-        actionLabel: 'Charger la demo',
-        onAction: () async {
-          await reloadDemoData(ref);
-          await _bootstrap();
-        },
+        message:
+            'Creez votre projet. Les donnees sont enregistrees en local (SQLite).',
+        actionLabel: 'Creer mon projet',
+        onAction: () => context.go('/onboarding'),
       );
     }
 
     final id = _activeTabId ?? 'home';
     if (id == 'home') return const HomeScreen();
-    if (id == 'roadmap' || id.startsWith('stage_')) return const RoadmapScreen();
+    if (id == 'roadmap' || id.startsWith('stage_')) {
+      return const RoadmapScreen();
+    }
     if (id == 'week' || id == 'ma_semaine') return const WeekScreen();
     if (id == 'documents') return const DocumentsScreen();
     if (id == 'journal') return const JournalScreen();
-    if (id == 'team' || id == 'members' || id == 'pact' || id == 'decisions' || id == 'network') {
+    if (id == 'team' ||
+        id == 'members' ||
+        id == 'pact' ||
+        id == 'decisions' ||
+        id == 'network') {
       final tab = switch (id) {
         'members' => 0,
         'pact' => 2,
-        'decisions' => 3,
-        'network' => 4,
+        'decisions' => 2,
+        'network' => 3,
         _ => 0,
       };
       return TeamScreen(initialTab: tab);
     }
-    if (id == 'initiatives' || id.contains('_init')) return const InitiativesScreen();
+    if (id == 'initiatives' || id.contains('_init')) {
+      return const InitiativesScreen();
+    }
     if (id == 'workshops') return WorkshopsHubScreen(onOpen: _openTab);
     if (id == 'settings') return const SettingsScreen();
     if (id == 'bmc') return const BmcScreen();
@@ -503,20 +544,12 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
     if (id == 'finances') return const FinancesScreen();
     if (id == 'dt') return const DesignThinkingScreen();
 
-    return Center(
-      child: Text('Ecran inconnu: $id', style: AppText.ui),
-    );
+    return Center(child: Text('Ecran: $id', style: AppText.ui));
   }
 
   int _stageNumber(Project project, List<Stage> stages) {
     final idx = stages.indexWhere((s) => s.id == project.currentStageId);
     return idx >= 0 ? stages[idx].order : 0;
-  }
-
-  int _weekNumber() {
-    final now = DateTime.now();
-    final start = DateTime(now.year, 1, 1);
-    return ((now.difference(start).inDays) / 7).floor() + 1;
   }
 }
 

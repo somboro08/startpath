@@ -120,7 +120,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               if (step > 0) {
                 _back();
               } else {
-                context.go('/dev');
+                context.go('/shell');
               }
               return null;
             },
@@ -215,7 +215,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     AppButton(
                       label: AppStrings.cancel,
                       variant: AppButtonVariant.discrete,
-                      onPressed: () => context.go('/dev'),
+                      onPressed: () => context.go('/shell'),
                     ),
                     const Spacer(),
                     if (step > 0)
