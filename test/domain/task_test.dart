@@ -1,0 +1,36 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pilotage/domain/entities/task.dart';
+import 'package:pilotage/domain/enums/enums.dart';
+
+void main() {
+  test('copyWith can explicitly clear an assignee', () {
+    const task = Task(
+      id: 'task-1',
+      stageId: 'stage-1',
+      assigneeId: 'member-1',
+      title: 'Préparer le lancement',
+      status: TaskStatus.todo,
+      origin: TaskOrigin.created,
+    );
+
+    final unassigned = task.copyWith(clearAssignee: true);
+
+    expect(unassigned.assigneeId, isNull);
+    expect(unassigned.title, task.title);
+    expect(unassigned.stageId, task.stageId);
+  });
+
+  test('copyWith keeps assignee unless explicitly cleared or replaced', () {
+    const task = Task(
+      id: 'task-2',
+      stageId: 'stage-1',
+      assigneeId: 'member-1',
+      title: 'Valider le budget',
+      status: TaskStatus.todo,
+      origin: TaskOrigin.created,
+    );
+
+    expect(task.copyWith().assigneeId, 'member-1');
+    expect(task.copyWith(assigneeId: 'member-2').assigneeId, 'member-2');
+  });
+}
