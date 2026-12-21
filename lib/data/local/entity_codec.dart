@@ -21,7 +21,11 @@ Map<String, dynamic> encodeEntity(Object value) {
   if (value is Project) {
     return {'id': value.id, 'name': value.name, 'problem': value.problem,
       'targetAudience': value.targetAudience, 'currentStageId': value.currentStageId,
-      'createdAt': _iso(value.createdAt)};
+      'createdAt': _iso(value.createdAt),
+      'pactRolesAndShares': value.pactRolesAndShares,
+      'pactDecisionRules': value.pactDecisionRules,
+      'pactDepartureRules': value.pactDepartureRules,
+      'pactReviewed': value.pactReviewed};
   }
   if (value is Member) {
     return {'id': value.id, 'projectId': value.projectId, 'name': value.name,
@@ -111,7 +115,11 @@ Object decodeEntity(String type, String payload) {
     case 'project':
       return Project(id: j['id'] as String, name: j['name'] as String,
         problem: j['problem'] as String, targetAudience: j['targetAudience'] as String,
-        currentStageId: j['currentStageId'] as String, createdAt: _date(j['createdAt'])!);
+        currentStageId: j['currentStageId'] as String, createdAt: _date(j['createdAt'])!,
+        pactRolesAndShares: j['pactRolesAndShares'] as String? ?? '',
+        pactDecisionRules: j['pactDecisionRules'] as String? ?? 'consensus',
+        pactDepartureRules: j['pactDepartureRules'] as String? ?? '',
+        pactReviewed: j['pactReviewed'] as bool? ?? false);
     case 'member':
       final pause = j['pause'] as Map<String, dynamic>?;
       return Member(id: j['id'] as String, projectId: j['projectId'] as String,
