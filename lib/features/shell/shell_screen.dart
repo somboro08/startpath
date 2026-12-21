@@ -164,6 +164,14 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
               label: 'Parametres',
               onPressed: () => _openTab('settings', AppStrings.settings),
             ),
+            MenuEntry(
+              label: 'Quitter',
+              shortcut: 'Alt+F4',
+              onPressed: () => AppToast.show(
+                context,
+                message: 'Fermez la fenetre pour quitter',
+              ),
+            ),
           ],
         ),
         MenuBarItem(
