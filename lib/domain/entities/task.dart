@@ -46,12 +46,13 @@ class Task extends Equatable {
     DateTime? weekStart,
     String? blockedReason,
     bool clearBlockedReason = false,
+    bool clearAssignee = false,
   }) {
     return Task(
       id: id ?? this.id,
       stageId: stageId ?? this.stageId,
       initiativeId: initiativeId ?? this.initiativeId,
-      assigneeId: assigneeId ?? this.assigneeId,
+      assigneeId: clearAssignee ? null : (assigneeId ?? this.assigneeId),
       title: title ?? this.title,
       note: note ?? this.note,
       status: status ?? this.status,

@@ -203,8 +203,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Retirer ce membre ?'),
         content: Text(
-          '« ${member.name} » sera retiré de l’équipe de ce projet. '
-          'Cette action ne supprime pas les tâches ni les entrées du journal.',
+          '« ${member.name} » sera retiré de l’équipe. Ses tâches seront conservées sans responsable ; le journal restera intact.',
         ),
         actions: [
           TextButton(
@@ -220,10 +219,15 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
     );
     if (confirmed != true || !mounted) return;
 
-    final result = await Result.guard(
-      () => ref.read(memberRepositoryProvider).delete(member.id),
-      fallback: 'Retrait du membre impossible.',
-    );
+    final result = await Result.guard(() async {
+      final taskRepository = ref.read(taskRepositoryProvider);
+      final assignedTasks = (await taskRepository.listAll())
+          .where((task) => task.assigneeId == member.id);
+      for (final task in assignedTasks) {
+        await taskRepository.save(task.copyWith(clearAssignee: true));
+      }
+      await ref.read(memberRepositoryProvider).delete(member.id);
+    }, fallback: 'Retrait du membre impossible.');
     if (!mounted) return;
     result.when(
       success: (_) => AppToast.show(context, message: 'Membre retiré'),
@@ -487,9 +491,7 @@ class _LoadTab extends ConsumerWidget {
           builder: (context, memberSnap) {
             final members = memberSnap.data ?? const [];
             return StreamBuilder<List<Task>>(
-              stream: Stream.fromFuture(
-                ref.read(taskRepositoryProvider).listAll(),
-              ),
+              stream: ref.watch(taskRepositoryProvider).watchAll(),
               builder: (context, taskSnap) {
                 final tasks = taskSnap.data ?? const [];
                 final weekStart = startOfWeek(DateTime.now());
