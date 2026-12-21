@@ -120,7 +120,7 @@ class OnboardingMember extends Equatable {
     String? name,
     String? email,
     String? role,
-    String? weeklyHours,
+    int? weeklyHours,
   }) {
     return OnboardingMember(
       name: name ?? this.name,
