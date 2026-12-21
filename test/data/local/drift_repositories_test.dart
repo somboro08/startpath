@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:pilotage/data/local/drift_repositories.dart';
@@ -65,6 +67,30 @@ void main() {
     await tasks.save(task);
     expect(await tasks.get(task.id), task);
     expect(await tasks.listByStage('stage-1'), [task]);
+  });
+
+  test('initiative watchAll emits updates after status changes', () async {
+    final repository = DriftInitiativeRepository(database);
+    final initiative = Initiative(
+      id: 'initiative-live',
+      stageId: 'stage-live',
+      kind: InitiativeKind.organize,
+      title: 'Atelier de cadrage',
+      status: InitiativeStatus.preparation,
+    );
+
+    await repository.save(initiative);
+    final changes = StreamIterator(repository.watchAll());
+    expect(await changes.moveNext(), isTrue);
+    expect(changes.current, [initiative]);
+
+    final updated = initiative.copyWith(status: InitiativeStatus.inProgress);
+    final nextEmission = changes.moveNext();
+    await repository.save(updated);
+
+    expect(await nextEmission, isTrue);
+    expect(changes.current, [updated]);
+    await changes.cancel();
   });
 
   test('deletions create sync tombstones and hide records from reads', () async {

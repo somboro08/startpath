@@ -28,6 +28,13 @@ class _InitiativesScreenState extends ConsumerState<InitiativesScreen> {
   String? _selectedId;
   String? _error;
   InitiativeStatus? _statusFilter;
+  late final Stream<List<Initiative>> _initiativeStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _initiativeStream = ref.read(initiativeRepositoryProvider).watchAll();
+  }
 
   Future<void> _create() async {
     final titleCtrl = TextEditingController();
@@ -270,8 +277,8 @@ class _InitiativesScreenState extends ConsumerState<InitiativesScreen> {
             }
 
             // Watch first stage and merge — simple approach: parallel streams via FutureBuilder on list
-            return FutureBuilder<List<Initiative>>(
-              future: _loadAll(stageIds),
+            return StreamBuilder<List<Initiative>>(
+              stream: _initiativeStream,
               builder: (context, iniSnap) {
                 if (iniSnap.hasError) {
                   return _errorBody('Initiatives indisponibles.');
@@ -283,7 +290,9 @@ class _InitiativesScreenState extends ConsumerState<InitiativesScreen> {
                   );
                 }
 
-                var list = iniSnap.data!;
+                var list = iniSnap.data!
+                    .where((initiative) => stageIds.contains(initiative.stageId))
+                    .toList();
                 if (_statusFilter != null) {
                   list = list
                       .where((i) => i.status == _statusFilter)
@@ -395,17 +404,6 @@ class _InitiativesScreenState extends ConsumerState<InitiativesScreen> {
         );
       },
     );
-  }
-
-  Future<List<Initiative>> _loadAll(List<String> stageIds) async {
-    final repo = ref.read(initiativeRepositoryProvider);
-    final all = <Initiative>[];
-    for (final id in stageIds) {
-      // list via one-shot: watch first event
-      final list = await repo.watchByStage(id).first;
-      all.addAll(list);
-    }
-    return all;
   }
 
   Widget _errorBody(String msg) => Center(
