@@ -37,6 +37,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
     final nameCtrl = TextEditingController();
     final emailCtrl = TextEditingController();
     final roleCtrl = TextEditingController();
+    final hoursCtrl = TextEditingController(text: '5');
     var hours = 5;
 
     final project = await ref.read(projectRepositoryProvider).getCurrent();
@@ -53,8 +54,8 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
           builder: (ctx, setLocal) {
             return Dialog(
               child: FormWindowScaffold(
-                title: 'Inviter un membre',
-                submitLabel: 'Envoyer l\'invitation',
+                title: 'Ajouter un membre',
+                submitLabel: 'Ajouter le membre',
                 onSubmit: () async {
                   final name = nameCtrl.text.trim();
                   if (name.isEmpty) {
@@ -73,7 +74,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                           avatarColorIndex:
                               DateTime.now().millisecond % 3,
                         ));
-                  }, fallback: 'Invitation impossible.');
+                  }, fallback: 'Ajout du membre impossible.');
                 },
                 child: Column(
                   children: [
@@ -90,10 +91,14 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                         label: 'Rôle',
                         hint: 'produit, tech…'),
                     const SizedBox(height: 12),
+                    Text(
+                      'Le membre sera enregistré dans l’équipe locale de ce projet.',
+                      style: AppText.caption.copyWith(color: AppColors.ink500),
+                    ),
+                    const SizedBox(height: 12),
                     AppTextField(
                       label: 'Heures / semaine',
-                      controller:
-                          TextEditingController(text: '$hours'),
+                      controller: hoursCtrl,
                       keyboardType: TextInputType.number,
                       onChanged: (v) {
                         hours = (int.tryParse(v) ?? 5).clamp(1, 40);
@@ -111,16 +116,119 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
     nameCtrl.dispose();
     emailCtrl.dispose();
     roleCtrl.dispose();
+    hoursCtrl.dispose();
 
     if (result != null && mounted) {
       result.when(
         success: (_) {
           setState(() => _error = null);
-          AppToast.show(context, message: 'Membre ajouté (invitation simulée)');
+          AppToast.show(context, message: 'Membre ajouté à l’équipe');
         },
         failure: (msg, _) => setState(() => _error = msg),
       );
     }
+  }
+
+  Future<void> _editMember(Member member) async {
+    final nameCtrl = TextEditingController(text: member.name);
+    final emailCtrl = TextEditingController(text: member.email);
+    final roleCtrl = TextEditingController(text: member.role);
+    final hoursCtrl = TextEditingController(text: '\${member.weeklyHours}');
+    var hours = member.weeklyHours;
+
+    final result = await showDialog<Result<void>>(
+      context: context,
+      builder: (ctx) => Dialog(
+        child: FormWindowScaffold(
+          title: 'Modifier le membre',
+          submitLabel: 'Enregistrer',
+          onSubmit: () async {
+            final name = nameCtrl.text.trim();
+            if (name.isEmpty) return const Failure('Le nom est obligatoire.');
+            return Result.guard(() async {
+              await ref.read(memberRepositoryProvider).save(member.copyWith(
+                    name: name,
+                    email: emailCtrl.text.trim(),
+                    role: roleCtrl.text.trim().isEmpty
+                        ? 'membre'
+                        : roleCtrl.text.trim(),
+                    weeklyHours: hours,
+                  ));
+            }, fallback: 'Modification impossible.');
+          },
+          child: Column(
+            children: [
+              AppTextField(controller: nameCtrl, label: 'Nom'),
+              const SizedBox(height: 12),
+              AppTextField(
+                controller: emailCtrl,
+                label: 'E-mail',
+                keyboardType: TextInputType.emailAddress,
+              ),
+              const SizedBox(height: 12),
+              AppTextField(controller: roleCtrl, label: 'Rôle'),
+              const SizedBox(height: 12),
+              AppTextField(
+                controller: hoursCtrl,
+                label: 'Heures / semaine',
+                keyboardType: TextInputType.number,
+                onChanged: (value) {
+                  hours = (int.tryParse(value) ?? member.weeklyHours)
+                      .clamp(1, 40)
+                      .toInt();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    nameCtrl.dispose();
+    emailCtrl.dispose();
+    roleCtrl.dispose();
+    hoursCtrl.dispose();
+
+    if (result != null && mounted) {
+      result.when(
+        success: (_) => AppToast.show(context, message: 'Membre mis à jour'),
+        failure: (msg, _) => setState(() => _error = msg),
+      );
+    }
+  }
+
+  Future<void> _deleteMember(Member member) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Retirer ce membre ?'),
+        content: Text(
+          '« \${member.name} » sera retiré de l’équipe de ce projet. '
+          'Cette action ne supprime pas les tâches ni les entrées du journal.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Annuler'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Retirer'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final result = await Result.guard(
+      () => ref.read(memberRepositoryProvider).delete(member.id),
+      fallback: 'Retrait du membre impossible.',
+    );
+    if (!mounted) return;
+    result.when(
+      success: (_) => AppToast.show(context, message: 'Membre retiré'),
+      failure: (msg, _) => setState(() => _error = msg),
+    );
   }
 
   Future<void> _addContact() async {
@@ -220,7 +328,11 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
           ),
         Expanded(
           child: switch (_tab) {
-            0 => _MembersTab(onInvite: _invite),
+            0 => _MembersTab(
+              onInvite: _invite,
+              onEdit: _editMember,
+              onDelete: _deleteMember,
+            ),
             1 => const _LoadTab(),
             2 => const _PactTab(),
             _ => _NetworkTab(onAdd: _addContact),
@@ -239,8 +351,14 @@ String _contactStatusLabel(ContactStatus s) => switch (s) {
     };
 
 class _MembersTab extends ConsumerWidget {
-  const _MembersTab({required this.onInvite});
+  const _MembersTab({
+    required this.onInvite,
+    required this.onEdit,
+    required this.onDelete,
+  });
   final VoidCallback onInvite;
+  final ValueChanged<Member> onEdit;
+  final ValueChanged<Member> onDelete;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -324,6 +442,16 @@ class _MembersTab extends ConsumerWidget {
                                         ),
                                       ],
                                     ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Modifier le membre',
+                                    onPressed: () => onEdit(m),
+                                    icon: const Icon(Icons.edit_outlined, size: 18),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Retirer le membre',
+                                    onPressed: () => onDelete(m),
+                                    icon: const Icon(Icons.person_remove_outlined, size: 18),
                                   ),
                                 ],
                               ),
