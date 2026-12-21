@@ -1,4 +1,4 @@
-/// Brand assets for Pilotage (logo, splash, window icon).
+/// Brand assets for Pilota (logo, splash, window icon).
 class AppBranding {
   AppBranding._();
 
