@@ -28,7 +28,7 @@ final syncServiceProvider = Provider<SyncService>((ref) {
 });
 
 final exportServiceProvider =
-    Provider<ExportService>((ref) => MockExportService());
+    Provider<ExportService>((ref) => PdfExportService());
 
 final projectRepositoryProvider = Provider<ProjectRepository>((ref) {
   return DriftProjectRepository(ref.watch(localDatabaseProvider));

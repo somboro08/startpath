@@ -289,9 +289,9 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Pilotage'),
+        title: const Text('Pilota'),
         content: const Text(
-            'Stockage local SQLite (startpath.sqlite).\nVersion 0.1.0'),
+            'Le système de pilotage de votre organisation.\nStockage local SQLite (startpath.sqlite).\nVersion 0.1.0'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
