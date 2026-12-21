@@ -101,7 +101,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                       controller: hoursCtrl,
                       keyboardType: TextInputType.number,
                       onChanged: (v) {
-                        hours = (int.tryParse(v) ?? 5).clamp(1, 40);
+                        hours = (int.tryParse(v) ?? 5).clamp(1, 40).toInt();
                       },
                     ),
                   ],
@@ -133,7 +133,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
     final nameCtrl = TextEditingController(text: member.name);
     final emailCtrl = TextEditingController(text: member.email);
     final roleCtrl = TextEditingController(text: member.role);
-    final hoursCtrl = TextEditingController(text: '\${member.weeklyHours}');
+    final hoursCtrl = TextEditingController(text: '${member.weeklyHours}');
     var hours = member.weeklyHours;
 
     final result = await showDialog<Result<void>>(
@@ -203,7 +203,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Retirer ce membre ?'),
         content: Text(
-          '« \${member.name} » sera retiré de l’équipe de ce projet. '
+          '« ${member.name} » sera retiré de l’équipe de ce projet. '
           'Cette action ne supprime pas les tâches ni les entrées du journal.',
         ),
         actions: [
