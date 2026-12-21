@@ -180,6 +180,10 @@ class OnboardingController extends StateNotifier<OnboardingDraft> {
         targetAudience: state.targetAudience.trim(),
         currentStageId: stageIds.first,
         createdAt: now,
+        pactRolesAndShares: state.rolesAndShares.trim(),
+        pactDecisionRules: state.decisionRules.trim(),
+        pactDepartureRules: state.departureRules.trim(),
+        pactReviewed: state.pactReviewed,
       );
       await _ref.read(projectRepositoryProvider).save(project);
 
