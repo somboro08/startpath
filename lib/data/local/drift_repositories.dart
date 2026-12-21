@@ -248,6 +248,9 @@ class DriftInitiativeRepository extends DriftRepositoryBase
     implements InitiativeRepository {
   DriftInitiativeRepository(super.db);
   @override
+  Stream<List<Initiative>> watchAll() =>
+      watchRecordsOf<Initiative>('initiative');
+  @override
   Stream<List<Initiative>> watchByStage(String id) =>
       watchRecordsOf<Initiative>('initiative', parentId: id);
   @override
