@@ -5,18 +5,10 @@ import '../../core/errors/app_exception.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/result/result.dart';
 import '../../data/providers.dart';
+import '../../data/demo_actions.dart';
 import '../../design/design.dart';
 import '../../domain/entities/entities.dart';
 import '../../domain/enums/enums.dart';
-import '../../shared/chrome/address_bar.dart';
-import '../../shared/chrome/app_command_bar.dart';
-import '../../shared/chrome/app_menu_bar.dart';
-import '../../shared/chrome/app_status_bar.dart';
-import '../../shared/chrome/app_tree_view.dart';
-import '../../shared/chrome/document_tabs.dart';
-import '../../shared/chrome/resizable_panes.dart';
-import '../../shared/feedback/inline_banner.dart';
-import '../../shared/feedback/empty_state.dart';
 import '../../shared/shared.dart';
 import '../home/home_screen.dart';
 import '../week/week_screen.dart';
@@ -33,7 +25,6 @@ import '../finances/finances_screen.dart';
 import '../workshops/design_thinking/design_thinking_screen.dart';
 import '../roadmap/roadmap_screen.dart';
 
-/// Main application shell — Windows-style desktop frame.
 class ShellScreen extends ConsumerStatefulWidget {
   const ShellScreen({super.key});
 
@@ -59,11 +50,15 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
 
   Future<void> _bootstrap() async {
     final result = await Result.guard(() async {
-      final project = await ref.read(projectRepositoryProvider).getCurrent();
+      await ensureDemoData(ref);
+      var project = await ref.read(projectRepositoryProvider).getCurrent();
       if (project == null) {
-        // Attempt to leave empty state — demo seed may not have run
+        await reloadDemoData(ref);
+        project = await ref.read(projectRepositoryProvider).getCurrent();
+      }
+      if (project == null) {
         throw const AppException('error.notFound',
-            details: 'Aucun projet chargé. Utilisez « Recharger les données ».');
+            details: 'Aucun projet apres chargement demo.');
       }
       return project;
     }, fallback: 'Impossible de charger le projet.');
@@ -101,11 +96,11 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
         id: 'stage_${s.id}',
         label: '${s.order}. ${s.name}',
         isCurrent: isCurrent,
-        badge: s.status == StageStatus.completed ? '✓' : null,
+        badge: s.status == StageStatus.completed ? '\u2713' : null,
         children: isCurrent
             ? [
                 TreeNode(id: 'stage_${s.id}_needs', label: 'Besoins'),
-                TreeNode(id: 'stage_${s.id}_tasks', label: 'Tâches'),
+                TreeNode(id: 'stage_${s.id}_tasks', label: 'Taches'),
                 TreeNode(id: 'stage_${s.id}_init', label: 'Initiatives'),
               ]
             : const [],
@@ -131,14 +126,8 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
           TreeNode(id: '5w', label: '5 pourquoi'),
         ],
       ),
-      TreeNode(
-          id: 'documents',
-          label: AppStrings.documents,
-          icon: AppIcons.documents),
-      TreeNode(
-          id: 'dossiers',
-          label: 'Dossiers',
-          icon: AppIcons.documents),
+      TreeNode(id: 'documents', label: AppStrings.documents, icon: AppIcons.documents),
+      TreeNode(id: 'dossiers', label: 'Dossiers', icon: AppIcons.documents),
       TreeNode(id: 'journal', label: AppStrings.journal, icon: AppIcons.journal),
       TreeNode(
         id: 'team',
@@ -147,14 +136,12 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
         children: [
           TreeNode(id: 'members', label: 'Membres'),
           TreeNode(id: 'pact', label: 'Pacte'),
-          TreeNode(id: 'decisions', label: 'Décisions'),
-          TreeNode(id: 'network', label: 'Réseau'),
+          TreeNode(id: 'decisions', label: 'Decisions'),
+          TreeNode(id: 'network', label: 'Reseau'),
         ],
       ),
-      TreeNode(
-          id: 'finances',
-          label: AppStrings.finances,
-          icon: AppIcons.finances),
+      TreeNode(id: 'finances', label: AppStrings.finances, icon: AppIcons.finances),
+      TreeNode(id: 'settings', label: AppStrings.settings, icon: AppIcons.settings),
     ];
   }
 
@@ -166,45 +153,18 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
             MenuEntry(
                 label: 'Nouveau projet',
                 shortcut: 'Ctrl+Shift+N',
-                onPressed: () => _safeAction('Nouveau projet')),
+                onPressed: () => _openTab('settings', AppStrings.settings)),
             MenuEntry(
                 label: 'Exporter le parcours (PDF)',
-                onPressed: () => _safeAction('Export PDF')),
+                onPressed: () => _openTab('dossiers', 'Dossiers')),
             MenuEntry.separator,
             MenuEntry(
-                label: 'Paramètres',
+                label: 'Parametres',
                 onPressed: () => _openTab('settings', AppStrings.settings)),
             MenuEntry(
                 label: 'Quitter',
                 shortcut: 'Alt+F4',
-                onPressed: () => _safeAction('Quitter')),
-          ],
-        ),
-        MenuBarItem(
-          label: 'Édition',
-          accelerator: 'E',
-          items: const [
-            MenuEntry(label: 'Annuler', shortcut: 'Ctrl+Z'),
-            MenuEntry(label: 'Rétablir', shortcut: 'Ctrl+Y'),
-            MenuEntry.separator,
-            MenuEntry(label: 'Rechercher', shortcut: 'Ctrl+F'),
-          ],
-        ),
-        MenuBarItem(
-          label: 'Affichage',
-          accelerator: 'A',
-          items: [
-            MenuEntry(
-              label: 'Volet de navigation',
-              shortcut: 'Ctrl+B',
-              checked: _navVisible,
-              onPressed: () => setState(() => _navVisible = !_navVisible),
-            ),
-            MenuEntry(label: 'Barre d\'état', checked: true),
-            MenuEntry.separator,
-            MenuEntry(label: 'Zoom avant', shortcut: 'Ctrl+='),
-            MenuEntry(label: 'Zoom arrière', shortcut: 'Ctrl+-'),
-            MenuEntry(label: 'Zoom normal', shortcut: 'Ctrl+0'),
+                onPressed: () => AppToast.show(context, message: 'Fermez la fenetre pour quitter')),
           ],
         ),
         MenuBarItem(
@@ -212,48 +172,104 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
           accelerator: 'P',
           items: [
             MenuEntry(
-                label: 'Nouvelle tâche',
+                label: 'Nouvelle tache',
                 shortcut: 'Ctrl+N',
-                onPressed: () => _safeAction('Nouvelle tâche')),
+                onPressed: _newTask),
             MenuEntry(
                 label: 'Planifier la semaine',
-                onPressed: () => _safeAction('Planifier')),
+                onPressed: () => _openTab('week', 'Ma semaine')),
             MenuEntry(
                 label: 'Point hebdomadaire',
-                onPressed: () => _safeAction('Point hebdo')),
+                onPressed: () => _openTab('week', 'Ma semaine')),
           ],
         ),
         MenuBarItem(
           label: 'Ateliers',
           items: [
-            MenuEntry(
-                label: 'Business Model Canvas',
-                onPressed: () => _openTab('bmc', 'BMC')),
-            MenuEntry(
-                label: 'Pitchs',
-                onPressed: () => _openTab('pitches', 'Pitchs')),
-            MenuEntry(
-                label: '5 pourquoi',
-                onPressed: () => _openTab('5w', '5 pourquoi')),
+            MenuEntry(label: 'Business Model Canvas', onPressed: () => _openTab('bmc', 'BMC')),
+            MenuEntry(label: 'Pitchs', onPressed: () => _openTab('pitches', 'Pitchs')),
+            MenuEntry(label: '5 pourquoi', onPressed: () => _openTab('5w', '5 pourquoi')),
+            MenuEntry(label: 'Design thinking', onPressed: () => _openTab('dt', 'Design thinking')),
           ],
         ),
         MenuBarItem(
           label: 'Aide',
           accelerator: 'H',
-          items: const [
-            MenuEntry(label: 'Raccourcis clavier', shortcut: 'F1'),
-            MenuEntry(label: 'À propos'),
+          items: [
+            MenuEntry(label: 'Raccourcis clavier', shortcut: 'F1', onPressed: _showShortcuts),
+            MenuEntry(label: 'A propos', onPressed: _showAbout),
           ],
         ),
       ];
 
-  void _safeAction(String name) {
-    try {
-      AppToast.show(context, message: '$name — bientôt disponible');
-    } catch (e) {
-      // Overlay may be unavailable during teardown
-      debugPrint('Toast failed: $e');
+  Future<void> _newTask() async {
+    final titleCtrl = TextEditingController();
+    final project = await ref.read(projectRepositoryProvider).getCurrent();
+    if (project == null || !mounted) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Nouvelle tache'),
+        content: TextField(
+          controller: titleCtrl,
+          decoration: const InputDecoration(labelText: 'Titre'),
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Creer')),
+        ],
+      ),
+    );
+    if (ok == true && titleCtrl.text.trim().isNotEmpty) {
+      final result = await Result.guard(() async {
+        await ref.read(taskRepositoryProvider).save(Task(
+              id: DateTime.now().millisecondsSinceEpoch.toString(),
+              stageId: project.currentStageId,
+              title: titleCtrl.text.trim(),
+              status: TaskStatus.todo,
+              origin: TaskOrigin.created,
+            ));
+      }, fallback: 'Creation impossible');
+      if (mounted) {
+        result.when(
+          success: (_) {
+            AppToast.show(context, message: 'Tache creee');
+            _openTab('roadmap', AppStrings.roadmap);
+          },
+          failure: (m, _) => AppToast.show(context, message: m),
+        );
+      }
     }
+    titleCtrl.dispose();
+  }
+
+  void _showShortcuts() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Raccourcis'),
+        content: const Text(
+          'Ctrl+B \u2014 Navigation\nCtrl+N \u2014 Nouvelle tache\nCtrl+K \u2014 Journal\nEchap \u2014 Fermer un dialogue',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+        ],
+      ),
+    );
+  }
+
+  void _showAbout() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Pilotage'),
+        content: const Text('Copilote pour equipes fondatrices.\nVersion 0.1.0'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+        ],
+      ),
+    );
   }
 
   @override
@@ -295,25 +311,18 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
             return LayoutBuilder(
               builder: (context, constraints) {
                 final width = constraints.maxWidth;
-                // Adaptive nav: icons only below 900, drawer mental model below
                 final navMode = width < 900
                     ? _NavMode.drawer
                     : (width < 1100 ? _NavMode.icons : _NavMode.full);
-                final showNav =
-                    _navVisible && navMode != _NavMode.drawer ||
-                        (_navVisible && navMode == _NavMode.drawer);
+                final showNav = _navVisible;
 
                 final navPane = Container(
                   color: AppColors.chromeSurface,
-                  width: navMode == _NavMode.icons
-                      ? AppSizes.navCollapsed
-                      : null,
+                  width: navMode == _NavMode.icons ? AppSizes.navCollapsed : null,
                   child: AppTreeView(
                     nodes: tree,
                     selectedId: _selectedNavId,
-                    onSelect: (node) {
-                      _openTab(node.id, node.label);
-                    },
+                    onSelect: (node) => _openTab(node.id, node.label),
                     initiallyExpanded: {
                       'roadmap',
                       for (final s in stages)
@@ -364,8 +373,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                               label: project?.name ?? 'Projet',
                               onTap: () => _openTab('home', AppStrings.home),
                             ),
-                            if (_activeTabId != null &&
-                                _activeTabId != 'home')
+                            if (_activeTabId != null && _activeTabId != 'home')
                               BreadcrumbSegment(
                                 label: _tabs
                                     .firstWhere(
@@ -382,9 +390,9 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                         commands: [
                           CommandBarItem(
                             id: 'new_task',
-                            label: 'Nouvelle tâche',
+                            label: 'Nouvelle tache',
                             icon: AppIcons.add,
-                            onPressed: () => _safeAction('Nouvelle tâche'),
+                            onPressed: _newTask,
                           ),
                           CommandBarItem(
                             id: 'plan',
@@ -404,18 +412,13 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                           children: [
                             AppIconButton(
                               icon: AppIcons.search,
-                              tooltip: 'Rechercher (Ctrl+K)',
-                              onPressed: () => _safeAction('Recherche'),
-                            ),
-                            AppIconButton(
-                              icon: AppIcons.notification,
-                              tooltip: 'Notifications',
-                              onPressed: () => _safeAction('Notifications'),
+                              tooltip: 'Journal',
+                              onPressed: () => _openTab('journal', 'Journal'),
                             ),
                             AppIconButton(
                               icon: AppIcons.user,
-                              tooltip: 'Profil',
-                              onPressed: () => _safeAction('Profil'),
+                              tooltip: 'Parametres',
+                              onPressed: () => _openTab('settings', AppStrings.settings),
                             ),
                           ],
                         ),
@@ -433,26 +436,20 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                               )
                             : Row(
                                 children: [
-                                  if (showNav &&
-                                      navMode == _NavMode.icons)
-                                    SizedBox(
-                                      width: AppSizes.navCollapsed,
-                                      child: navPane,
-                                    ),
+                                  if (showNav && navMode == _NavMode.icons)
+                                    SizedBox(width: AppSizes.navCollapsed, child: navPane),
                                   Expanded(child: content),
                                 ],
                               ),
                       ),
                       AppStatusBar(
                         left: Text(
-                          project == null
-                              ? AppStrings.offline
-                              : AppStrings.syncUpToDate,
+                          project == null ? AppStrings.offline : AppStrings.syncUpToDate,
                         ),
                         center: Text(
                           project == null
-                              ? '—'
-                              : 'Étape ${_stageNumber(project, stages)} sur ${stages.length} · Semaine ${_weekNumber()}',
+                              ? '\u2014'
+                              : 'Etape ${_stageNumber(project, stages)} / ${stages.length} \u00b7 S${_weekNumber()}',
                         ),
                         right: const Text('100 %'),
                       ),
@@ -471,18 +468,18 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
     if (project == null) {
       return EmptyState(
         title: 'Aucun projet',
-        message:
-            'Chargez les données de démonstration depuis l\'écran debug, ou créez un projet.',
-        actionLabel: 'Réessayer',
-        onAction: _bootstrap,
+        message: 'Chargez les donnees de demonstration AgriLink.',
+        actionLabel: 'Charger la demo',
+        onAction: () async {
+          await reloadDemoData(ref);
+          await _bootstrap();
+        },
       );
     }
 
     final id = _activeTabId ?? 'home';
     if (id == 'home') return const HomeScreen();
-    if (id == 'roadmap' || id.startsWith('stage_')) {
-      return const RoadmapScreen();
-    }
+    if (id == 'roadmap' || id.startsWith('stage_')) return const RoadmapScreen();
     if (id == 'week' || id == 'ma_semaine') return const WeekScreen();
     if (id == 'documents') return const DocumentsScreen();
     if (id == 'journal') return const JournalScreen();
@@ -490,18 +487,14 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
       final tab = switch (id) {
         'members' => 0,
         'pact' => 2,
-        'network' => 3,
-        'decisions' => 2,
+        'decisions' => 3,
+        'network' => 4,
         _ => 0,
       };
       return TeamScreen(initialTab: tab);
     }
-    if (id == 'initiatives' || id.contains('_init')) {
-      return const InitiativesScreen();
-    }
-    if (id == 'workshops') {
-      return WorkshopsHubScreen(onOpen: _openTab);
-    }
+    if (id == 'initiatives' || id.contains('_init')) return const InitiativesScreen();
+    if (id == 'workshops') return WorkshopsHubScreen(onOpen: _openTab);
     if (id == 'settings') return const SettingsScreen();
     if (id == 'bmc') return const BmcScreen();
     if (id == '5w') return const FiveWhysScreen();
@@ -510,49 +503,19 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
     if (id == 'finances') return const FinancesScreen();
     if (id == 'dt') return const DesignThinkingScreen();
 
-
-    final label = _tabs
-        .firstWhere(
-          (t) => t.id == id,
-          orElse: () => DocumentTabData(id: id, label: id),
-        )
-        .label;
-
     return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: AppSizes.maxReadingWidth),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpace.xl),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: AppText.title),
-              const SizedBox(height: AppSpace.sm),
-              Text(
-                '${project.name} — ${project.problem}',
-                style: AppText.body.copyWith(color: AppColors.ink600),
-              ),
-              const SizedBox(height: AppSpace.xl),
-              Text(
-                'Contenu de l\'espace « $label » (prompt suivant).',
-                style: AppText.ui.copyWith(color: AppColors.ink500),
-              ),
-            ],
-          ),
-        ),
-      ),
+      child: Text('Ecran inconnu: $id', style: AppText.ui),
     );
   }
 
   int _stageNumber(Project project, List<Stage> stages) {
-    final idx =
-        stages.indexWhere((s) => s.id == project.currentStageId);
+    final idx = stages.indexWhere((s) => s.id == project.currentStageId);
     return idx >= 0 ? stages[idx].order : 0;
   }
 
   int _weekNumber() {
     final now = DateTime.now();
-    final start = DateTime(now.year);
+    final start = DateTime(now.year, 1, 1);
     return ((now.difference(start).inDays) / 7).floor() + 1;
   }
 }
