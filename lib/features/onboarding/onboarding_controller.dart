@@ -55,7 +55,7 @@ class OnboardingController extends StateNotifier<OnboardingDraft> {
   void updateMemberHours(int index, int hours) {
     final list = [...state.members];
     if (index < 0 || index >= list.length) return;
-    list[index] = list[index].copyWith(weeklyHours: hours.clamp(1, 40));
+    list[index] = list[index].copyWith(weeklyHours: hours.clamp(1, 40).toInt());
     state = state.copyWith(members: list);
   }
 
