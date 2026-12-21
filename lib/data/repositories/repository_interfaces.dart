@@ -10,18 +10,14 @@ class DataChangedEvent {
 }
 
 abstract class ProjectRepository {
-  /// All non-deleted projects in SQLite.
-  Stream<List<Project>> watchAll();
-  Future<List<Project>> listAll();
-
-  /// Active project for the session (may be null).
   Stream<Project?> watchCurrent();
   Future<Project?> getCurrent();
-
-  /// Persist project; [makeCurrent] marks it as the open project.
+  /// All projects (local DB). Used by the startup picker.
+  Stream<List<Project>> watchAll();
+  Future<List<Project>> listAll();
+  /// Persist project. If [makeCurrent] is true, it becomes the active project.
   Future<void> save(Project project, {bool makeCurrent = true});
-
-  /// Switch active project without rewriting payload.
+  /// Switch the active project without deleting others.
   Future<void> setCurrent(String projectId);
 }
 
@@ -52,6 +48,8 @@ abstract class NeedRepository {
 abstract class TaskRepository {
   Stream<List<Task>> watchByStage(String stageId);
   Stream<List<Task>> watchByAssignee(String memberId);
+  /// All tasks for the current project context (local DB is single-app).
+  Stream<List<Task>> watchAll();
   Future<List<Task>> listByStage(String stageId);
   Future<List<Task>> listAll();
   Future<Task?> get(String id);
