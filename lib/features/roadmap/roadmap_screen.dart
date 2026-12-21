@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
+import '../../core/clock.dart';
 import '../../core/errors/app_exception.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/result/result.dart';
@@ -10,6 +12,7 @@ import '../../domain/entities/entities.dart';
 import '../../domain/enums/enums.dart';
 import '../../domain/rules/business_rules.dart';
 import '../../shared/shared.dart';
+import '../../shared/scaffolds/form_window_scaffold.dart';
 
 /// Roadmap: stage stepper + overview / needs / tasks tabs.
 class RoadmapScreen extends ConsumerStatefulWidget {
@@ -376,14 +379,133 @@ class _NeedsTab extends ConsumerWidget {
   }
 }
 
-class _TasksTab extends ConsumerWidget {
+class _TasksTab extends ConsumerStatefulWidget {
   const _TasksTab({required this.stageId});
   final String stageId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_TasksTab> createState() => _TasksTabState();
+}
+
+class _TasksTabState extends ConsumerState<_TasksTab> {
+  static const _uuid = Uuid();
+
+  Future<void> _createTask() async {
+    final titleCtrl = TextEditingController();
+    final noteCtrl = TextEditingController();
+    final estimateCtrl = TextEditingController();
+    String? assigneeId;
+
+    final project = await ref.read(projectRepositoryProvider).getCurrent();
+    if (!mounted) return;
+    if (project == null) {
+      AppToast.show(context, message: 'Aucun projet chargé.');
+      return;
+    }
+    final members =
+        await ref.read(memberRepositoryProvider).listByProject(project.id);
+    if (!mounted) return;
+
+    final result = await showDialog<Result<void>>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => Dialog(
+          child: FormWindowScaffold(
+            title: 'Nouvelle tâche',
+            submitLabel: 'Créer la tâche',
+            onSubmit: () async {
+              final title = titleCtrl.text.trim();
+              if (title.isEmpty) {
+                return const Failure('Le titre est obligatoire.');
+              }
+              final estimateText = estimateCtrl.text.trim();
+              final estimate = estimateText.isEmpty
+                  ? null
+                  : int.tryParse(estimateText);
+              if (estimateText.isNotEmpty && (estimate == null || estimate < 1)) {
+                return const Failure('La durée doit être un nombre de minutes positif.');
+              }
+              return Result.guard(() async {
+                final task = Task(
+                  id: _uuid.v4(),
+                  stageId: widget.stageId,
+                  assigneeId: assigneeId,
+                  title: title,
+                  note: noteCtrl.text.trim().isEmpty
+                      ? null
+                      : noteCtrl.text.trim(),
+                  status: TaskStatus.todo,
+                  origin: TaskOrigin.created,
+                  estimateMinutes: estimate,
+                );
+                await ref.read(taskRepositoryProvider).save(task);
+                await ref.read(journalRepositoryProvider).add(JournalEntry(
+                      id: _uuid.v4(),
+                      kind: JournalKind.decision,
+                      title: 'Tâche créée',
+                      summary: task.title,
+                      linkedEntityType: 'task',
+                      linkedEntityId: task.id,
+                      occurredAt: ref.read(clockProvider).now(),
+                    ));
+              }, fallback: 'Création de la tâche impossible.');
+            },
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppTextField(
+                  controller: titleCtrl,
+                  label: 'Titre',
+                  hint: 'Ex. Valider les besoins des utilisateurs',
+                ),
+                const SizedBox(height: 12),
+                AppTextArea(
+                  controller: noteCtrl,
+                  label: 'Description',
+                  hint: 'Précisions et résultat attendu (facultatif)',
+                  minLines: 2,
+                  maxLines: 4,
+                ),
+                const SizedBox(height: 12),
+                AppTextField(
+                  controller: estimateCtrl,
+                  label: 'Durée estimée (minutes)',
+                  hint: 'Ex. 45',
+                  keyboardType: TextInputType.number,
+                ),
+                const SizedBox(height: 12),
+                AppSelect<String>(
+                  label: 'Responsable',
+                  hint: 'Non attribuée',
+                  value: assigneeId,
+                  items: members.map((member) => member.id).toList(),
+                  itemLabel: (id) =>
+                      members.firstWhere((member) => member.id == id).name,
+                  onChanged: (value) => setLocal(() => assigneeId = value),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    titleCtrl.dispose();
+    noteCtrl.dispose();
+    estimateCtrl.dispose();
+
+    if (result != null && mounted) {
+      result.when(
+        success: (_) => AppToast.show(context, message: 'Tâche créée'),
+        failure: (message, _) => AppToast.show(context, message: message),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return StreamBuilder<List<Task>>(
-      stream: ref.watch(taskRepositoryProvider).watchByStage(stageId),
+      stream: ref.watch(taskRepositoryProvider).watchByStage(widget.stageId),
       builder: (context, snap) {
         if (snap.hasError) {
           return const Center(
@@ -400,30 +522,57 @@ class _TasksTab extends ConsumerWidget {
             child: AppSkeletonText(lines: 3),
           );
         }
-        if (tasks.isEmpty) {
-          return const EmptyState(
-            title: 'Aucune tâche',
-            message: 'Proposez ou créez des tâches pour cette étape.',
-          );
-        }
 
-        return ListView.builder(
-          padding: const EdgeInsets.all(24),
-          itemCount: tasks.length,
-          itemBuilder: (context, i) {
-            final t = tasks[i];
-            return ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: Text(t.title, style: AppText.ui),
-              subtitle: t.isSuggested
-                  ? Text('Proposée',
-                      style: AppText.caption
-                          .copyWith(color: AppColors.ink500))
-                  : null,
-              trailing: StatusPill.task(t.status),
-            );
-          },
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+              child: Row(
+                children: [
+                  Text('Tâches de l’étape', style: AppText.heading),
+                  const Spacer(),
+                  AppButton(
+                    label: 'Nouvelle tâche',
+                    variant: AppButtonVariant.dark,
+                    icon: AppIcons.add,
+                    onPressed: _createTask,
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: tasks.isEmpty
+                  ? EmptyState(
+                      title: 'Aucune tâche',
+                      message: 'Créez les premières actions de cette étape.',
+                      actionLabel: 'Nouvelle tâche',
+                      onAction: _createTask,
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      itemCount: tasks.length,
+                      itemBuilder: (context, i) {
+                        final task = tasks[i];
+                        return ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(task.title, style: AppText.ui),
+                          subtitle: Text(
+                            [
+                              if (task.isSuggested) 'Proposée',
+                              if (task.estimateMinutes != null)
+                                '${task.estimateMinutes} min',
+                            ].join(' · '),
+                            style: AppText.caption
+                                .copyWith(color: AppColors.ink500),
+                          ),
+                          trailing: StatusPill.task(task.status),
+                        );
+                      },
+                    ),
+            ),
+          ],
         );
       },
     );
