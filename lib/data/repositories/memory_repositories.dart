@@ -248,6 +248,14 @@ class MemoryTaskRepository implements TaskRepository {
       _store.tasks.values.where((t) => t.assigneeId == memberId).toList();
 
   @override
+  Stream<List<Task>> watchAll() async* {
+    yield _store.tasks.values.toList();
+    await for (final event in _store.changes) {
+      if (event.entityType == 'task') yield _store.tasks.values.toList();
+    }
+  }
+
+  @override
   Future<List<Task>> listByStage(String stageId) async => _byStage(stageId);
 
   @override
