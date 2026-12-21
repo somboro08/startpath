@@ -10,6 +10,18 @@ void main() {
   test('all persisted domain payloads round-trip without losing fields', () {
     final now = DateTime.utc(2026, 12, 20, 12);
     final values = <(String, Object)>[
+      ('project', Project(
+        id: 'p',
+        name: 'Pilota',
+        problem: 'Coordination des équipes fondatrices',
+        targetAudience: 'Équipes fondatrices',
+        currentStageId: 's',
+        createdAt: now,
+        pactRolesAndShares: 'Produit : A ; technique : B',
+        pactDecisionRules: 'Consensus puis majorité',
+        pactDepartureRules: 'Préavis et transfert des accès',
+        pactReviewed: true,
+      )),
       ('stage', Stage(id: 's', projectId: 'p', order: 2, name: 'Prototype',
         objective: 'Tester', status: StageStatus.inProgress, passCondition: '5 tests')),
       ('need', Need(id: 'n', parentType: NeedParentType.initiative, parentId: 'i',
