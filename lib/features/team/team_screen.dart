@@ -491,9 +491,7 @@ class _LoadTab extends ConsumerWidget {
           builder: (context, memberSnap) {
             final members = memberSnap.data ?? const [];
             return StreamBuilder<List<Task>>(
-              stream: Stream.fromFuture(
-                ref.read(taskRepositoryProvider).listAll(),
-              ),
+              stream: ref.watch(taskRepositoryProvider).watchAll(),
               builder: (context, taskSnap) {
                 final tasks = taskSnap.data ?? const [];
                 final weekStart = startOfWeek(DateTime.now());
