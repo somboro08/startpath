@@ -390,116 +390,182 @@ class _TasksTab extends ConsumerStatefulWidget {
 class _TasksTabState extends ConsumerState<_TasksTab> {
   static const _uuid = Uuid();
 
-  Future<void> _createTask() async {
-    final titleCtrl = TextEditingController();
-    final noteCtrl = TextEditingController();
-    final estimateCtrl = TextEditingController();
-    String? assigneeId;
+  Future<void> _log(Task task, String title, String summary) async {
+    await ref.read(journalRepositoryProvider).add(JournalEntry(
+      id: _uuid.v4(),
+      kind: task.status == TaskStatus.done ? JournalKind.taskDone : JournalKind.decision,
+      title: title,
+      summary: summary,
+      linkedEntityType: 'task',
+      linkedEntityId: task.id,
+      occurredAt: ref.read(clockProvider).now(),
+    ));
+  }
 
+  Future<void> _edit(Task? task) async {
+    final title = TextEditingController(text: task?.title ?? '');
+    final note = TextEditingController(text: task?.note ?? '');
+    final estimate = TextEditingController(text: task?.estimateMinutes?.toString() ?? '');
+    final blocked = TextEditingController(text: task?.blockedReason ?? '');
     final project = await ref.read(projectRepositoryProvider).getCurrent();
+    if (!mounted || project == null) return;
+    final members = await ref.read(memberRepositoryProvider).listByProject(project.id);
     if (!mounted) return;
-    if (project == null) {
-      AppToast.show(context, message: 'Aucun projet chargé.');
-      return;
-    }
-    final members =
-        await ref.read(memberRepositoryProvider).listByProject(project.id);
-    if (!mounted) return;
-
+    String? assignee = task?.assigneeId;
+    TaskPriority priority = task?.priority ?? TaskPriority.normal;
+    DateTime? dueDate = task?.dueDate;
     final result = await showDialog<Result<void>>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => Dialog(
+        builder: (ctx, local) => Dialog(
           child: FormWindowScaffold(
-            title: 'Nouvelle tâche',
-            submitLabel: 'Créer la tâche',
+            title: task == null ? 'Nouvelle tâche' : 'Modifier la tâche',
+            submitLabel: task == null ? 'Créer la tâche' : 'Enregistrer',
             onSubmit: () async {
-              final title = titleCtrl.text.trim();
-              if (title.isEmpty) {
-                return const Failure('Le titre est obligatoire.');
-              }
-              final estimateText = estimateCtrl.text.trim();
-              final estimate = estimateText.isEmpty
-                  ? null
-                  : int.tryParse(estimateText);
-              if (estimateText.isNotEmpty && (estimate == null || estimate < 1)) {
-                return const Failure('La durée doit être un nombre de minutes positif.');
+              final name = title.text.trim();
+              final minutes = estimate.text.trim().isEmpty ? null : int.tryParse(estimate.text.trim());
+              if (name.isEmpty) return const Failure('Le titre est obligatoire.');
+              if (estimate.text.trim().isNotEmpty && (minutes == null || minutes < 1)) {
+                return const Failure('La durée doit être un nombre positif.');
               }
               return Result.guard(() async {
-                final task = Task(
-                  id: _uuid.v4(),
-                  stageId: widget.stageId,
-                  assigneeId: assigneeId,
-                  title: title,
-                  note: noteCtrl.text.trim().isEmpty
-                      ? null
-                      : noteCtrl.text.trim(),
-                  status: TaskStatus.todo,
-                  origin: TaskOrigin.created,
-                  estimateMinutes: estimate,
-                );
-                await ref.read(taskRepositoryProvider).save(task);
-                await ref.read(journalRepositoryProvider).add(JournalEntry(
-                      id: _uuid.v4(),
-                      kind: JournalKind.decision,
-                      title: 'Tâche créée',
-                      summary: task.title,
-                      linkedEntityType: 'task',
-                      linkedEntityId: task.id,
-                      occurredAt: ref.read(clockProvider).now(),
-                    ));
-              }, fallback: 'Création de la tâche impossible.');
+                final saved = task == null
+                  ? Task(id: _uuid.v4(), stageId: widget.stageId, title: name,
+                      note: note.text.trim().isEmpty ? null : note.text.trim(),
+                      assigneeId: assignee, status: TaskStatus.todo, origin: TaskOrigin.created,
+                      estimateMinutes: minutes, priority: priority, dueDate: dueDate)
+                  : task.copyWith(title: name, note: note.text.trim(),
+                      clearNote: note.text.trim().isEmpty, assigneeId: assignee,
+                      clearAssignee: assignee == null, estimateMinutes: minutes,
+                      clearEstimate: minutes == null, priority: priority,
+                      dueDate: dueDate, clearDueDate: dueDate == null,
+                      blockedReason: blocked.text.trim(),
+                      clearBlockedReason: blocked.text.trim().isEmpty);
+                await ref.read(taskRepositoryProvider).save(saved);
+                await _log(saved, task == null ? 'Tâche créée' : 'Tâche modifiée', saved.title);
+              }, fallback: 'Enregistrement de la tâche impossible.');
             },
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AppTextField(
-                  controller: titleCtrl,
-                  label: 'Titre',
-                  hint: 'Ex. Valider les besoins des utilisateurs',
-                ),
+                AppTextField(controller: title, label: 'Titre', hint: 'Action à réaliser'),
                 const SizedBox(height: 12),
-                AppTextArea(
-                  controller: noteCtrl,
-                  label: 'Description',
-                  hint: 'Précisions et résultat attendu (facultatif)',
-                  minLines: 2,
-                  maxLines: 4,
-                ),
+                AppTextArea(controller: note, label: 'Description', hint: 'Résultat attendu (facultatif)', minLines: 2, maxLines: 4),
                 const SizedBox(height: 12),
-                AppTextField(
-                  controller: estimateCtrl,
-                  label: 'Durée estimée (minutes)',
-                  hint: 'Ex. 45',
-                  keyboardType: TextInputType.number,
+                AppTextField(controller: estimate, label: 'Durée estimée (minutes)', hint: 'Ex. 45', keyboardType: TextInputType.number),
+                const SizedBox(height: 12),
+                AppSelect<TaskPriority>(
+                  label: 'Priorité', value: priority, items: TaskPriority.values,
+                  itemLabel: (p) => switch (p) {
+                    TaskPriority.low => 'Basse',
+                    TaskPriority.normal => 'Normale',
+                    TaskPriority.high => 'Haute',
+                    TaskPriority.urgent => 'Urgente',
+                  },
+                  onChanged: (v) => local(() => priority = v ?? TaskPriority.normal),
                 ),
                 const SizedBox(height: 12),
                 AppSelect<String>(
-                  label: 'Responsable',
-                  hint: 'Non attribuée',
-                  value: assigneeId,
-                  items: members.map((member) => member.id).toList(),
-                  itemLabel: (id) =>
-                      members.firstWhere((member) => member.id == id).name,
-                  onChanged: (value) => setLocal(() => assigneeId = value),
+                  label: 'Responsable', hint: 'Non attribuée', value: assignee,
+                  items: members.map((m) => m.id).toList(),
+                  itemLabel: (id) => members.firstWhere((m) => m.id == id).name,
+                  onChanged: (v) => local(() => assignee = v),
                 ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.calendar_today_outlined, size: 16),
+                  label: Text(dueDate == null ? 'Ajouter une échéance' : 'Échéance : ${dueDate!.day}/${dueDate!.month}/${dueDate!.year}'),
+                  onPressed: () async {
+                    final picked = await showDatePicker(context: ctx, initialDate: dueDate ?? DateTime.now(), firstDate: DateTime(2020), lastDate: DateTime(2100));
+                    if (picked != null) local(() => dueDate = picked);
+                  },
+                ),
+                if (dueDate != null) TextButton(
+                  onPressed: () => local(() => dueDate = null),
+                  child: const Text('Retirer l’échéance'),
+                ),
+                if (task?.status == TaskStatus.blocked) ...[
+                  const SizedBox(height: 12),
+                  AppTextArea(controller: blocked, label: 'Raison du blocage', hint: 'Décrivez ce qui bloque', minLines: 2, maxLines: 3),
+                ],
               ],
             ),
           ),
         ),
       ),
     );
-
-    titleCtrl.dispose();
-    noteCtrl.dispose();
-    estimateCtrl.dispose();
-
+    title.dispose(); note.dispose(); estimate.dispose(); blocked.dispose();
     if (result != null && mounted) {
       result.when(
-        success: (_) => AppToast.show(context, message: 'Tâche créée'),
+        success: (_) => AppToast.show(context, message: task == null ? 'Tâche créée' : 'Tâche modifiée'),
         failure: (message, _) => AppToast.show(context, message: message),
       );
     }
+  }
+
+  String _status(TaskStatus s) => switch (s) {
+    TaskStatus.todo => 'À faire',
+    TaskStatus.inProgress => 'En cours',
+    TaskStatus.blocked => 'Bloquée',
+    TaskStatus.done => 'Terminée',
+  };
+
+  Future<void> _setStatus(Task task, TaskStatus status) async {
+    String? reason;
+    if (status == TaskStatus.blocked) {
+      final input = TextEditingController(text: task.blockedReason ?? '');
+      reason = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Raison du blocage'),
+          content: TextField(controller: input, autofocus: true, maxLines: 3, decoration: const InputDecoration(hintText: 'Décrivez le blocage')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
+            FilledButton(onPressed: () { if (input.text.trim().isNotEmpty) Navigator.pop(ctx, input.text.trim()); }, child: const Text('Confirmer')),
+          ],
+        ),
+      );
+      input.dispose();
+      if (reason == null) return;
+    }
+    final updated = task.copyWith(status: status, blockedReason: reason, clearBlockedReason: status != TaskStatus.blocked);
+    final result = await Result.guard(() async {
+      await ref.read(taskRepositoryProvider).save(updated);
+      await _log(updated, 'Statut modifié', '${task.title} · ${_status(status)}');
+    }, fallback: 'Impossible de modifier le statut.');
+    if (!mounted) return;
+    result.when(
+      success: (_) => AppToast.show(context, message: 'Statut mis à jour'),
+      failure: (message, _) => AppToast.show(context, message: message),
+    );
+  }
+
+  Future<void> _delete(Task task) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Supprimer cette tâche ?'),
+        content: Text('« ${task.title} » sera supprimée définitivement.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Supprimer')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final result = await Result.guard(() async {
+      await ref.read(taskRepositoryProvider).delete(task.id);
+      await ref.read(journalRepositoryProvider).add(JournalEntry(
+        id: _uuid.v4(), kind: JournalKind.decision, title: 'Tâche supprimée',
+        summary: task.title, linkedEntityType: 'task', linkedEntityId: task.id,
+        occurredAt: ref.read(clockProvider).now(),
+      ));
+    }, fallback: 'Impossible de supprimer la tâche.');
+    if (!mounted) return;
+    result.when(
+      success: (_) => AppToast.show(context, message: 'Tâche supprimée'),
+      failure: (message, _) => AppToast.show(context, message: message),
+    );
   }
 
   @override
@@ -507,70 +573,73 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
     return StreamBuilder<List<Task>>(
       stream: ref.watch(taskRepositoryProvider).watchByStage(widget.stageId),
       builder: (context, snap) {
-        if (snap.hasError) {
-          return const Center(
-            child: InlineBanner(
-              isError: true,
-              message: 'Tâches indisponibles.',
-            ),
-          );
-        }
+        if (snap.hasError) return const Center(child: InlineBanner(isError: true, message: 'Tâches indisponibles.'));
         final tasks = snap.data;
-        if (tasks == null) {
-          return const Padding(
-            padding: EdgeInsets.all(24),
-            child: AppSkeletonText(lines: 3),
-          );
-        }
-
+        if (tasks == null) return const Padding(padding: EdgeInsets.all(24), child: AppSkeletonText(lines: 3));
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-              child: Row(
-                children: [
-                  Text('Tâches de l’étape', style: AppText.heading),
-                  const Spacer(),
-                  AppButton(
-                    label: 'Nouvelle tâche',
-                    variant: AppButtonVariant.dark,
-                    icon: AppIcons.add,
-                    onPressed: _createTask,
-                  ),
-                ],
-              ),
+              child: Row(children: [
+                Text('Tâches de l’étape', style: AppText.heading),
+                const Spacer(),
+                AppButton(label: 'Nouvelle tâche', variant: AppButtonVariant.dark, icon: AppIcons.add, onPressed: () => _edit(null)),
+              ]),
             ),
             Expanded(
               child: tasks.isEmpty
-                  ? EmptyState(
-                      title: 'Aucune tâche',
-                      message: 'Créez les premières actions de cette étape.',
-                      actionLabel: 'Nouvelle tâche',
-                      onAction: _createTask,
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      itemCount: tasks.length,
-                      itemBuilder: (context, i) {
-                        final task = tasks[i];
-                        return ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(task.title, style: AppText.ui),
-                          subtitle: Text(
-                            [
-                              if (task.isSuggested) 'Proposée',
-                              if (task.estimateMinutes != null)
-                                '${task.estimateMinutes} min',
-                            ].join(' · '),
-                            style: AppText.caption
-                                .copyWith(color: AppColors.ink500),
-                          ),
-                          trailing: StatusPill.task(task.status),
-                        );
-                      },
-                    ),
+                ? EmptyState(title: 'Aucune tâche', message: 'Créez les premières actions de cette étape.', actionLabel: 'Nouvelle tâche', onAction: () => _edit(null))
+                : ListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    itemCount: tasks.length,
+                    itemBuilder: (context, i) {
+                      final task = tasks[i];
+                      final details = <String>[
+                        if (task.isSuggested) 'Proposée',
+                        if (task.estimateMinutes != null) '${task.estimateMinutes} min',
+                        switch (task.priority) {
+                          TaskPriority.low => 'Priorité basse',
+                          TaskPriority.normal => 'Priorité normale',
+                          TaskPriority.high => 'Priorité haute',
+                          TaskPriority.urgent => 'Urgente',
+                        },
+                        if (task.dueDate != null) 'Échéance ${task.dueDate!.day}/${task.dueDate!.month}/${task.dueDate!.year}',
+                      ];
+                      return ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(task.title, style: AppText.ui),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(details.join(' · '), style: AppText.caption.copyWith(color: AppColors.ink500)),
+                            if (task.isBlocked && task.blockedReason != null) Text('Blocage : ${task.blockedReason}', style: AppText.caption.copyWith(color: AppColors.ink500)),
+                          ],
+                        ),
+                        trailing: Wrap(
+                          spacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            PopupMenuButton<TaskStatus>(
+                              tooltip: 'Changer le statut',
+                              onSelected: (value) => _setStatus(task, value),
+                              itemBuilder: (context) => TaskStatus.values.map((s) => PopupMenuItem(value: s, child: Text(_status(s)))).toList(),
+                              child: Padding(padding: const EdgeInsets.all(6), child: StatusPill.task(task.status)),
+                            ),
+                            PopupMenuButton<String>(
+                              tooltip: 'Actions de la tâche',
+                              onSelected: (value) { if (value == 'edit') _edit(task); if (value == 'delete') _delete(task); },
+                              itemBuilder: (context) => const [
+                                PopupMenuItem(value: 'edit', child: Text('Modifier')),
+                                PopupMenuItem(value: 'delete', child: Text('Supprimer')),
+                              ],
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
             ),
           ],
         );

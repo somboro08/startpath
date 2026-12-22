@@ -33,6 +33,8 @@ enum TaskStatus {
   done, // terminée
 }
 
+enum TaskPriority { low, normal, high, urgent, }
+
 enum TaskOrigin {
   suggested, // proposée par l'application
   created, // créée par l'équipe

@@ -15,6 +15,8 @@ class Task extends Equatable {
     this.estimateMinutes,
     this.weekStart,
     this.blockedReason,
+    this.priority = TaskPriority.normal,
+    this.dueDate,
   });
 
   final String id;
@@ -28,6 +30,8 @@ class Task extends Equatable {
   final int? estimateMinutes;
   final DateTime? weekStart;
   final String? blockedReason;
+  final TaskPriority priority;
+  final DateTime? dueDate;
 
   bool get isDone => status == TaskStatus.done;
   bool get isBlocked => status == TaskStatus.blocked;
@@ -47,6 +51,9 @@ class Task extends Equatable {
     String? blockedReason,
     bool clearBlockedReason = false,
     bool clearAssignee = false,
+    TaskPriority? priority,
+    DateTime? dueDate,
+    bool clearDueDate = false,
   }) {
     return Task(
       id: id ?? this.id,
@@ -61,6 +68,8 @@ class Task extends Equatable {
       weekStart: weekStart ?? this.weekStart,
       blockedReason:
           clearBlockedReason ? null : (blockedReason ?? this.blockedReason),
+      priority: priority ?? this.priority,
+      dueDate: clearDueDate ? null : (dueDate ?? this.dueDate),
     );
   }
 
@@ -77,5 +86,7 @@ class Task extends Equatable {
         estimateMinutes,
         weekStart,
         blockedReason,
+        priority,
+        dueDate,
       ];
 }

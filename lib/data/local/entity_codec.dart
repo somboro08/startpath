@@ -49,7 +49,8 @@ Map<String, dynamic> encodeEntity(Object value) {
       'assigneeId': value.assigneeId, 'title': value.title, 'note': value.note,
       'status': value.status.name, 'origin': value.origin.name,
       'estimateMinutes': value.estimateMinutes, 'weekStart': _iso(value.weekStart),
-      'blockedReason': value.blockedReason};
+      'blockedReason': value.blockedReason, 'priority': value.priority.name,
+      'dueDate': _iso(value.dueDate)};
   }
   if (value is Commitment) {
     return {'id': value.id, 'memberId': value.memberId, 'weekStart': _iso(value.weekStart),
@@ -148,7 +149,9 @@ Object decodeEntity(String type, String payload) {
         status: _enum(TaskStatus.values, j['status'], TaskStatus.todo),
         origin: _enum(TaskOrigin.values, j['origin'], TaskOrigin.created),
         estimateMinutes: j['estimateMinutes'] as int?, weekStart: _date(j['weekStart']),
-        blockedReason: j['blockedReason'] as String?);
+        blockedReason: j['blockedReason'] as String?,
+        priority: _enum(TaskPriority.values, j['priority'], TaskPriority.normal),
+        dueDate: _date(j['dueDate']));
     case 'commitment':
       return Commitment(id: j['id'] as String, memberId: j['memberId'] as String,
         weekStart: _date(j['weekStart'])!, taskIds: _strings(j['taskIds']));
