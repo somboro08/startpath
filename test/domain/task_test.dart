@@ -20,6 +20,21 @@ void main() {
     expect(cleared.priority, TaskPriority.urgent);
   });
 
+  test('copyWith can clear optional note and estimate', () {
+    const task = Task(
+      id: 'task-optional',
+      stageId: 'stage-1',
+      title: 'Préparer le lancement',
+      note: 'Ancienne note',
+      estimateMinutes: 45,
+      status: TaskStatus.todo,
+      origin: TaskOrigin.created,
+    );
+    final updated = task.copyWith(clearNote: true, clearEstimate: true);
+    expect(updated.note, isNull);
+    expect(updated.estimateMinutes, isNull);
+  });
+
   test('copyWith can explicitly clear an assignee', () {
     const task = Task(
       id: 'task-1',
