@@ -474,7 +474,7 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   icon: const Icon(Icons.calendar_today_outlined, size: 16),
-                  label: Text(dueDate == null ? 'Ajouter une échéance' : 'Échéance : \${dueDate!.day}/\${dueDate!.month}/\${dueDate!.year}'),
+                  label: Text(dueDate == null ? 'Ajouter une échéance' : 'Échéance : ${dueDate!.day}/${dueDate!.month}/${dueDate!.year}'),
                   onPressed: () async {
                     final picked = await showDatePicker(context: ctx, initialDate: dueDate ?? DateTime.now(), firstDate: DateTime(2020), lastDate: DateTime(2100));
                     if (picked != null) local(() => dueDate = picked);
@@ -531,7 +531,7 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
     final updated = task.copyWith(status: status, blockedReason: reason, clearBlockedReason: status != TaskStatus.blocked);
     final result = await Result.guard(() async {
       await ref.read(taskRepositoryProvider).save(updated);
-      await _log(updated, 'Statut modifié', '\${task.title} · \${_status(status)}');
+      await _log(updated, 'Statut modifié', '${task.title} · ${_status(status)}');
     }, fallback: 'Impossible de modifier le statut.');
     if (!mounted) return;
     result.when(
@@ -545,7 +545,7 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Supprimer cette tâche ?'),
-        content: Text('« \${task.title} » sera supprimée définitivement.'),
+        content: Text('« ${task.title} » sera supprimée définitivement.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Supprimer')),
@@ -597,14 +597,14 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
                       final task = tasks[i];
                       final details = <String>[
                         if (task.isSuggested) 'Proposée',
-                        if (task.estimateMinutes != null) '\${task.estimateMinutes} min',
+                        if (task.estimateMinutes != null) '${task.estimateMinutes} min',
                         switch (task.priority) {
                           TaskPriority.low => 'Priorité basse',
                           TaskPriority.normal => 'Priorité normale',
                           TaskPriority.high => 'Priorité haute',
                           TaskPriority.urgent => 'Urgente',
                         },
-                        if (task.dueDate != null) 'Échéance \${task.dueDate!.day}/\${task.dueDate!.month}/\${task.dueDate!.year}',
+                        if (task.dueDate != null) 'Échéance ${task.dueDate!.day}/${task.dueDate!.month}/${task.dueDate!.year}',
                       ];
                       return ListTile(
                         dense: true,
@@ -614,7 +614,7 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(details.join(' · '), style: AppText.caption.copyWith(color: AppColors.ink500)),
-                            if (task.isBlocked && task.blockedReason != null) Text('Blocage : \${task.blockedReason}', style: AppText.caption.copyWith(color: AppColors.ink500)),
+                            if (task.isBlocked && task.blockedReason != null) Text('Blocage : ${task.blockedReason}', style: AppText.caption.copyWith(color: AppColors.ink500)),
                           ],
                         ),
                         trailing: Wrap(
