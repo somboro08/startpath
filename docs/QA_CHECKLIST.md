@@ -1,4 +1,4 @@
-# Pilotage — Assemblage & QA (P20)
+# Pilota — Assemblage & QA (P20)
 
 ## 1. Parcours critiques E2E (manuel)
 

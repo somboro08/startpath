@@ -1,8 +1,8 @@
-/// Brand assets for Pilotage (logo, splash, window icon).
+/// Brand assets for Pilota (logo, splash, window icon).
 class AppBranding {
   AppBranding._();
 
-  static const appName = 'Pilotage';
+  static const appName = 'Pilota';
   static const tagline = 'Le copilote de votre équipe fondatrice';
 
   static const iconAsset = 'assets/branding/app_icon.png';

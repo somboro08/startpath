@@ -2,7 +2,7 @@
 /// Widgets must never hard-code user-visible French text.
 abstract final class AppStrings {
   // App
-  static const appName = 'Pilotage';
+  static const appName = 'Pilota';
   static const appTagline =
       'Savoir quoi faire cette semaine, et garder la preuve de tout ce que l\'on a fait.';
 

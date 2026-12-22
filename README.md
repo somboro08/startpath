@@ -1,4 +1,4 @@
-# Pilotage
+# Pilota
 
 Application Flutter desktop pour equipes fondatrices.
 
