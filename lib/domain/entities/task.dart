@@ -54,6 +54,8 @@ class Task extends Equatable {
     TaskPriority? priority,
     DateTime? dueDate,
     bool clearDueDate = false,
+    bool clearNote = false,
+    bool clearEstimate = false,
   }) {
     return Task(
       id: id ?? this.id,
@@ -61,10 +63,10 @@ class Task extends Equatable {
       initiativeId: initiativeId ?? this.initiativeId,
       assigneeId: clearAssignee ? null : (assigneeId ?? this.assigneeId),
       title: title ?? this.title,
-      note: note ?? this.note,
+      note: clearNote ? null : (note ?? this.note),
       status: status ?? this.status,
       origin: origin ?? this.origin,
-      estimateMinutes: estimateMinutes ?? this.estimateMinutes,
+      estimateMinutes: clearEstimate ? null : (estimateMinutes ?? this.estimateMinutes),
       weekStart: weekStart ?? this.weekStart,
       blockedReason:
           clearBlockedReason ? null : (blockedReason ?? this.blockedReason),
