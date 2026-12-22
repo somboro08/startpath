@@ -1,10 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/clock.dart';
 import '../../core/result/result.dart';
 import '../../data/providers.dart';
 import '../../domain/entities/entities.dart';
 import '../../domain/enums/enums.dart';
+import '../../services/generation_service.dart';
 import 'onboarding_state.dart';
 
 final onboardingDraftProvider =
@@ -24,7 +26,7 @@ class OnboardingController extends StateNotifier<OnboardingDraft> {
 
   void next() {
     final err = state.validateCurrentStep();
-    if (err != null) return; // caller should read validation
+    if (err != null) return;
     if (state.step < 5) state = state.copyWith(step: state.step + 1);
   }
 
@@ -55,7 +57,7 @@ class OnboardingController extends StateNotifier<OnboardingDraft> {
   void updateMemberHours(int index, int hours) {
     final list = [...state.members];
     if (index < 0 || index >= list.length) return;
-    list[index] = list[index].copyWith(weeklyHours: hours.clamp(1, 40).toInt());
+    list[index] = list[index].copyWith(weeklyHours: hours.clamp(1, 40));
     state = state.copyWith(members: list);
   }
 
@@ -100,25 +102,13 @@ class OnboardingController extends StateNotifier<OnboardingDraft> {
         );
       }).toList();
       if (stages.isEmpty) {
-        // Fallback default 6 stages
         return const [
-          OnboardingStage(
-              name: 'Idée', objective: 'Formaliser le problème.'),
-          OnboardingStage(
-              name: 'Problème validé',
-              objective: 'Valider auprès des utilisateurs.'),
-          OnboardingStage(
-              name: 'Solution et prototype',
-              objective: 'Construire un prototype testable.'),
-          OnboardingStage(
-              name: 'Premiers utilisateurs',
-              objective: 'Onboarder des pilotes.'),
-          OnboardingStage(
-              name: 'Premiers revenus',
-              objective: 'Premières transactions payantes.'),
-          OnboardingStage(
-              name: 'Structuration et croissance',
-              objective: 'Formaliser l\'équipe et les process.'),
+          OnboardingStage(name: 'Idée', objective: 'Formaliser le problème.'),
+          OnboardingStage(name: 'Problème validé', objective: 'Valider auprès des utilisateurs.'),
+          OnboardingStage(name: 'Solution et prototype', objective: 'Construire un prototype testable.'),
+          OnboardingStage(name: 'Premiers utilisateurs', objective: 'Onboarder des pilotes.'),
+          OnboardingStage(name: 'Premiers revenus', objective: 'Premières transactions payantes.'),
+          OnboardingStage(name: 'Structuration et croissance', objective: "Formaliser l'équipe et les process."),
         ];
       }
       state = state.copyWith(stages: stages);
@@ -126,23 +116,17 @@ class OnboardingController extends StateNotifier<OnboardingDraft> {
     }, fallback: 'La génération de la feuille de route a échoué.');
   }
 
-  /// Persist project, members, stages, pact — returns project id or failure.
   Future<Result<String>> createProject() async {
     final validation = state.validateCurrentStep();
-    if (validation != null) {
-      return Failure(validation);
-    }
+    if (validation != null) return Failure(validation);
     if (state.projectName.trim().isEmpty || state.members.isEmpty) {
       return const Failure('Données incomplètes pour créer le projet.');
     }
-
     return Result.guard(() async {
       final clock = _ref.read(clockProvider);
       final now = clock.now();
       final projectId = _uuid.v4();
       final stageIds = <String>[];
-
-      // Stages first to know currentStageId
       final stageRepo = _ref.read(stageRepositoryProvider);
       final stagesToSave = <Stage>[];
       for (var i = 0; i < state.stages.length; i++) {
@@ -157,7 +141,6 @@ class OnboardingController extends StateNotifier<OnboardingDraft> {
           status: i == 0 ? StageStatus.inProgress : StageStatus.upcoming,
         ));
       }
-      // If no stages generated, create default one
       if (stagesToSave.isEmpty) {
         final id = _uuid.v4();
         stageIds.add(id);
@@ -170,9 +153,19 @@ class OnboardingController extends StateNotifier<OnboardingDraft> {
           status: StageStatus.inProgress,
         ));
       }
-
+      const defaultPass = [
+        "Problème et cible décrits, besoins de l'étape listés",
+        'Entretiens réalisés et résumés',
+        'Prototype montré à des utilisateurs',
+        'Usage réel observé et retours notés',
+        'Première vente enregistrée',
+        'Entreprise formalisée, objectifs et budget suivis',
+      ];
+      for (var i = 0; i < stagesToSave.length; i++) {
+        final pass = i < defaultPass.length ? defaultPass[i] : '';
+        stagesToSave[i] = stagesToSave[i].copyWith(passCondition: pass);
+      }
       await stageRepo.saveAll(stagesToSave);
-
       final project = Project(
         id: projectId,
         name: state.projectName.trim(),
@@ -180,18 +173,16 @@ class OnboardingController extends StateNotifier<OnboardingDraft> {
         targetAudience: state.targetAudience.trim(),
         currentStageId: stageIds.first,
         createdAt: now,
-        pactRolesAndShares: state.rolesAndShares.trim(),
-        pactDecisionRules: state.decisionRules.trim(),
-        pactDepartureRules: state.departureRules.trim(),
-        pactReviewed: state.pactReviewed,
       );
       await _ref.read(projectRepositoryProvider).save(project);
-
       final memberRepo = _ref.read(memberRepositoryProvider);
+      final memberIds = <String>[];
       for (var i = 0; i < state.members.length; i++) {
         final m = state.members[i];
+        final mid = _uuid.v4();
+        memberIds.add(mid);
         await memberRepo.save(Member(
-          id: _uuid.v4(),
+          id: mid,
           projectId: projectId,
           name: m.name.trim(),
           email: m.email.trim(),
@@ -200,16 +191,67 @@ class OnboardingController extends StateNotifier<OnboardingDraft> {
           avatarColorIndex: i % 3,
         ));
       }
-
-      // Journal entry
+      final firstStageId = stageIds.first;
+      final needRepo = _ref.read(needRepositoryProvider);
+      final starterNeeds = <Need>[
+        Need(
+          id: _uuid.v4(),
+          parentType: NeedParentType.stage,
+          parentId: firstStageId,
+          category: NeedCategory.document,
+          label: 'Problème écrit en une phrase claire',
+          status: state.problem.trim().isEmpty ? NeedStatus.missing : NeedStatus.available,
+        ),
+        Need(
+          id: _uuid.v4(),
+          parentType: NeedParentType.stage,
+          parentId: firstStageId,
+          category: NeedCategory.document,
+          label: 'Cible (qui souffre du problème) décrite',
+          status: state.targetAudience.trim().isEmpty ? NeedStatus.missing : NeedStatus.available,
+        ),
+        Need(
+          id: _uuid.v4(),
+          parentType: NeedParentType.stage,
+          parentId: firstStageId,
+          category: NeedCategory.personOrSkill,
+          label: 'Au moins 2 membres avec heures déclarées',
+          status: state.members.length >= 2 ? NeedStatus.available : NeedStatus.missing,
+        ),
+        Need(
+          id: _uuid.v4(),
+          parentType: NeedParentType.stage,
+          parentId: firstStageId,
+          category: NeedCategory.contact,
+          label: '3 personnes de la cible à contacter',
+          status: NeedStatus.missing,
+          howToObtain: 'Réseau, associations, marchés locaux',
+        ),
+      ];
+      for (final n in starterNeeds) {
+        await needRepo.save(n);
+      }
+      final pactSummary = StringBuffer()
+        ..writeln('Rôles et parts: ${state.rolesAndShares.trim()}')
+        ..writeln('Décisions: ${state.decisionRules.trim()}')
+        ..writeln('Départ: ${state.departureRules.trim()}')
+        ..writeln('Relu par: ${state.members.map((m) => m.name.trim()).join(', ')}');
+      await _ref.read(journalRepositoryProvider).add(JournalEntry(
+            id: _uuid.v4(),
+            kind: JournalKind.decision,
+            title: "Pacte d'équipe",
+            summary: pactSummary.toString(),
+            linkedEntityType: 'pact',
+            linkedEntityId: projectId,
+            occurredAt: now,
+          ));
       await _ref.read(journalRepositoryProvider).add(JournalEntry(
             id: _uuid.v4(),
             kind: JournalKind.decision,
             title: 'Projet créé',
-            summary: '${project.name} — feuille de route initialisée',
+            summary: '${project.name} — feuille de route (${stagesToSave.length} étapes), ${memberIds.length} membre(s), besoins initiaux sur l\'étape 1',
             occurredAt: now,
           ));
-
       return projectId;
     }, fallback: 'La création du projet a échoué. Réessayez.');
   }
