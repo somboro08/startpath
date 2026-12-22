@@ -3,6 +3,23 @@ import 'package:pilotage/domain/entities/task.dart';
 import 'package:pilotage/domain/enums/enums.dart';
 
 void main() {
+  test('priority and due date are copied and can be cleared', () {
+    final due = DateTime(2026, 12, 31);
+    const task = Task(
+      id: 'task-priority',
+      stageId: 'stage-1',
+      title: 'Préparer le lancement',
+      status: TaskStatus.todo,
+      origin: TaskOrigin.created,
+    );
+    final scheduled = task.copyWith(priority: TaskPriority.urgent, dueDate: due);
+    expect(scheduled.priority, TaskPriority.urgent);
+    expect(scheduled.dueDate, due);
+    final cleared = scheduled.copyWith(clearDueDate: true);
+    expect(cleared.dueDate, isNull);
+    expect(cleared.priority, TaskPriority.urgent);
+  });
+
   test('copyWith can explicitly clear an assignee', () {
     const task = Task(
       id: 'task-1',
