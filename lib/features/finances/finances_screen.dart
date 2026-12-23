@@ -73,6 +73,11 @@ class _FinancesScreenState extends ConsumerState<FinancesScreen> {
                   }
                   return Result.guard(() async {
                     final clock = ref.read(clockProvider);
+                    final project =
+                        await ref.read(projectRepositoryProvider).getCurrent();
+                    if (project == null) {
+                      throw StateError('Aucun projet actif.');
+                    }
                     final minor = (major * 100).round();
                     await ref.read(transactionRepositoryProvider).save(
                           Transaction(
@@ -80,6 +85,7 @@ class _FinancesScreenState extends ConsumerState<FinancesScreen> {
                             kind: kind,
                             amountMinor: minor,
                             currency: currency,
+                            projectId: project.id,
                             note: noteCtrl.text.trim().isEmpty
                                 ? null
                                 : noteCtrl.text.trim(),
@@ -183,9 +189,27 @@ class _FinancesScreenState extends ConsumerState<FinancesScreen> {
   Widget build(BuildContext context) {
     final dateFmt = DateFormat.yMMMd('fr');
 
-    return StreamBuilder<List<Transaction>>(
-      stream: ref.watch(transactionRepositoryProvider).watchAll(),
-      builder: (context, snap) {
+    return StreamBuilder<Project?>(
+      stream: ref.watch(projectRepositoryProvider).watchCurrent(),
+      builder: (context, projectSnap) {
+        if (!projectSnap.hasData) {
+          return const Padding(
+            padding: EdgeInsets.all(24),
+            child: AppSkeletonText(lines: 4),
+          );
+        }
+        final project = projectSnap.data;
+        if (project == null) {
+          return const EmptyState(
+            title: 'Aucun projet actif',
+            message: 'Sélectionnez un projet pour consulter ses finances.',
+          );
+        }
+        return StreamBuilder<List<Transaction>>(
+          stream: ref
+              .watch(transactionRepositoryProvider)
+              .watchByProject(project.id),
+          builder: (context, snap) {
         if (snap.hasError) {
           return Center(
             child: InlineBanner(
@@ -364,6 +388,8 @@ class _FinancesScreenState extends ConsumerState<FinancesScreen> {
                         ),
             ),
           ],
+        );
+          },
         );
       },
     );
