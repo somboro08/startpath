@@ -307,11 +307,15 @@ class DriftBmcRepository extends DriftRepositoryBase implements BmcRepository {
 class DriftPitchRepository extends DriftRepositoryBase implements PitchRepository {
   DriftPitchRepository(super.db);
   @override
+  Stream<List<Pitch>> watchByProject(String id) =>
+      watchRecordsOf<Pitch>('pitch', parentId: id);
+  @override
   Stream<List<Pitch>> watchAll() => watchRecordsOf<Pitch>('pitch');
   @override
   Future<Pitch?> get(String id) => super.readRecord<Pitch>('pitch', id);
   @override
-  Future<void> save(Pitch value) => saveRecord('pitch', value.id, value);
+  Future<void> save(Pitch value) =>
+      saveRecord('pitch', value.id, value, parentId: value.projectId);
   @override
   Future<void> delete(String id) => deleteRecord('pitch', id);
 }
@@ -320,11 +324,15 @@ class DriftDossierRepository extends DriftRepositoryBase
     implements DossierRepository {
   DriftDossierRepository(super.db);
   @override
+  Stream<List<Dossier>> watchByProject(String id) =>
+      watchRecordsOf<Dossier>('dossier', parentId: id);
+  @override
   Stream<List<Dossier>> watchAll() => watchRecordsOf<Dossier>('dossier');
   @override
   Future<Dossier?> get(String id) => super.readRecord<Dossier>('dossier', id);
   @override
-  Future<void> save(Dossier value) => saveRecord('dossier', value.id, value);
+  Future<void> save(Dossier value) =>
+      saveRecord('dossier', value.id, value, parentId: value.projectId);
   @override
   Future<void> delete(String id) => deleteRecord('dossier', id);
 }
