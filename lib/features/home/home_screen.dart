@@ -136,17 +136,17 @@ class _Dashboard extends StatelessWidget {
                       Row(children: [
                         Container(width: 30, height: 30, alignment: Alignment.center,
                           decoration: const BoxDecoration(color: AppColors.ink950, shape: BoxShape.circle),
-                          child: Text(current.order.toString(), style: AppText.uiStrong.copyWith(color: AppColors.paper))),
+                          child: Text(current!.order.toString(), style: AppText.uiStrong.copyWith(color: AppColors.paper))),
                         const SizedBox(width: AppSpace.md),
-                        Expanded(child: Text(current.name, style: AppText.title)),
-                        StatusPill(label: current.status == StageStatus.inProgress ? 'En cours' : current.status == StageStatus.completed ? 'Terminée' : 'À venir'),
+                        Expanded(child: Text(current!.name, style: AppText.title)),
+                        StatusPill(label: current!.status == StageStatus.inProgress ? 'En cours' : current!.status == StageStatus.completed ? 'Terminée' : 'À venir'),
                       ]),
                       const SizedBox(height: AppSpace.md),
-                      Text(current.objective, style: AppText.body),
-                      if (current.passCondition.isNotEmpty) ...[
+                      Text(current!.objective, style: AppText.body),
+                      if (current!.passCondition.isNotEmpty) ...[
                         const SizedBox(height: AppSpace.md),
                         Text('CONDITION DE PASSAGE', style: AppText.caption),
-                        Text(current.passCondition, style: AppText.ui),
+                        Text(current!.passCondition, style: AppText.ui),
                       ],
                       const SizedBox(height: AppSpace.lg),
                       Row(children: [
