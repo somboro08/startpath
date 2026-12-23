@@ -40,6 +40,10 @@ dev_dependencies:
   riverpod_generator: ^2.6.2
   drift_dev: ^2.22.1
 
+dependency_overrides:
+  # image 4.11.0 uses ZLibDecoder.decodeLazy, available from archive 4.4.0.
+  archive: ^4.4.0
+
 flutter:
   uses-material-design: true
   assets:

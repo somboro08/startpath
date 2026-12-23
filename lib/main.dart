@@ -2,12 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/router/app_router.dart';
+import 'data/providers.dart';
 import 'design/branding.dart';
 import 'design/design.dart';
 import 'features/splash/splash_screen.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await initLocalDatabase();
+  } catch (error, stackTrace) {
+    debugPrint('Pilota local database initialization failed: $error');
+    debugPrintStack(stackTrace: stackTrace);
+  }
   runApp(const ProviderScope(child: PilotageApp()));
 }
 
