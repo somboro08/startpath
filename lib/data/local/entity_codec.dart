@@ -155,7 +155,8 @@ Object decodeEntity(String type, String payload) {
         estimateMinutes: j['estimateMinutes'] as int?, weekStart: _date(j['weekStart']),
         blockedReason: j['blockedReason'] as String?,
         priority: _enum(TaskPriority.values, j['priority'], TaskPriority.normal),
-        dueDate: _date(j['dueDate']));
+        dueDate: _date(j['dueDate']),
+        dependsOnTaskIds: _strings(j['dependsOnTaskIds']));
     case 'commitment':
       return Commitment(id: j['id'] as String, memberId: j['memberId'] as String,
         weekStart: _date(j['weekStart'])!, taskIds: _strings(j['taskIds']));
