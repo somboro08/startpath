@@ -28,6 +28,7 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen> {
   String? _error;
   bool _busy = false;
   bool _calendarView = false;
+  DateTime _selectedCalendarDate = DateTime.now();
 
   Future<void> _toggleNeed(Need need) async {
     final result = await Result.guard(() async {
@@ -625,6 +626,12 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
           if (b.dueDate == null) return -1;
           return a.dueDate!.compareTo(b.dueDate!);
         });
+        final visibleTasks = _calendarView
+            ? orderedTasks.where((task) => task.dueDate != null &&
+                task.dueDate!.year == _selectedCalendarDate.year &&
+                task.dueDate!.month == _selectedCalendarDate.month &&
+                task.dueDate!.day == _selectedCalendarDate.day).toList()
+            : orderedTasks;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -637,14 +644,23 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
                 AppButton(label: 'Nouvelle tâche', variant: AppButtonVariant.dark, icon: AppIcons.add, onPressed: () => _edit(null)),
               ]),
             ),
+            if (_calendarView)
+              CalendarDatePicker(
+                initialDate: _selectedCalendarDate,
+                firstDate: DateTime(2020),
+                lastDate: DateTime(2100),
+                onDateChanged: (date) => setState(() => _selectedCalendarDate = date),
+              ),
             Expanded(
               child: tasks.isEmpty
                 ? EmptyState(title: 'Aucune tâche', message: 'Créez les premières actions de cette étape.', actionLabel: 'Nouvelle tâche', onAction: () => _edit(null))
+                : _calendarView && visibleTasks.isEmpty
+                    ? const EmptyState(title: 'Aucune échéance ce jour', message: 'Aucune tâche n’est prévue à cette date. Choisissez un autre jour ou ajoutez une échéance.')
                 : ListView.builder(
                     padding: const EdgeInsets.symmetric(horizontal: 24),
-                    itemCount: orderedTasks.length,
+                    itemCount: visibleTasks.length,
                     itemBuilder: (context, i) {
-                      final task = orderedTasks[i];
+                      final task = visibleTasks[i];
                       final details = <String>[
                         if (task.isSuggested) 'Proposée',
                         if (task.estimateMinutes != null) '${task.estimateMinutes} min',
