@@ -45,14 +45,15 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                 final clock = ref.read(clockProvider);
                 final project =
                     await ref.read(projectRepositoryProvider).getCurrent();
+                if (project == null) throw StateError('Aucun projet actif.');
                 final doc = Document(
                   id: _uuid.v4(),
                   name: name,
                   kind: kindCtrl.text.trim().isEmpty
                       ? 'document'
                       : kindCtrl.text.trim(),
-                  stageId: project?.currentStageId,
-                  projectId: project?.id,
+                  stageId: project.currentStageId,
+                  projectId: project.id,
                   versions: [
                     DocumentVersion(
                       id: _uuid.v4(),
