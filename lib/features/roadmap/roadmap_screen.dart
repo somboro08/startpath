@@ -390,6 +390,7 @@ class _TasksTab extends ConsumerStatefulWidget {
 class _TasksTabState extends ConsumerState<_TasksTab> {
   static const _uuid = Uuid();
   bool _calendarView = false;
+  bool _ganttView = false;
   DateTime _selectedCalendarDate = DateTime.now();
 
   Future<void> _log(Task task, String title, String summary) async {
@@ -620,7 +621,7 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
         final tasks = snap.data;
         if (tasks == null) return const Padding(padding: EdgeInsets.all(24), child: AppSkeletonText(lines: 3));
         final orderedTasks = [...tasks]..sort((a, b) {
-          if (!_calendarView) return a.title.compareTo(b.title);
+          if (!_calendarView && !_ganttView) return a.title.compareTo(b.title);
           if (a.dueDate == null && b.dueDate == null) return a.title.compareTo(b.title);
           if (a.dueDate == null) return 1;
           if (b.dueDate == null) return -1;
@@ -640,7 +641,7 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
               child: Row(children: [
                 Text('Tâches de l’étape', style: AppText.heading),
                 const Spacer(),
-                TextButton.icon(onPressed: () => setState(() => _calendarView = !_calendarView), icon: Icon(_calendarView ? Icons.list_alt : Icons.calendar_month_outlined), label: Text(_calendarView ? 'Liste' : 'Agenda')),
+                PopupMenuButton<String>(tooltip: 'Vue des tâches', initialValue: _ganttView ? 'gantt' : (_calendarView ? 'agenda' : 'list'), onSelected: (value) => setState(() { _calendarView = value == 'agenda'; _ganttView = value == 'gantt'; }), itemBuilder: (context) => const [PopupMenuItem(value: 'list', child: Text('Liste')), PopupMenuItem(value: 'agenda', child: Text('Agenda')), PopupMenuItem(value: 'gantt', child: Text('Gantt'))], child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(_ganttView ? Icons.view_timeline_outlined : (_calendarView ? Icons.calendar_month_outlined : Icons.list_alt)), const SizedBox(width: 6), Text(_ganttView ? 'Gantt' : (_calendarView ? 'Agenda' : 'Liste'))]))),
                 AppButton(label: 'Nouvelle tâche', variant: AppButtonVariant.dark, icon: AppIcons.add, onPressed: () => _edit(null)),
               ]),
             ),
@@ -652,7 +653,9 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
                 onDateChanged: (date) => setState(() => _selectedCalendarDate = date),
               ),
             Expanded(
-              child: tasks.isEmpty
+              child: _ganttView && tasks.isNotEmpty
+                  ? _TaskGanttView(tasks: orderedTasks)
+                  : tasks.isEmpty
                 ? EmptyState(title: 'Aucune tâche', message: 'Créez les premières actions de cette étape.', actionLabel: 'Nouvelle tâche', onAction: () => _edit(null))
                 : _calendarView && visibleTasks.isEmpty
                     ? const EmptyState(title: 'Aucune échéance ce jour', message: 'Aucune tâche n’est prévue à cette date. Choisissez un autre jour ou ajoutez une échéance.')
@@ -711,6 +714,98 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
           ],
         );
       },
+    );
+  }
+}
+
+
+class _TaskGanttView extends StatelessWidget {
+  const _TaskGanttView({required this.tasks});
+
+  final List<Task> tasks;
+
+  @override
+  Widget build(BuildContext context) {
+    final dated = tasks.where((task) => task.weekStart != null || task.dueDate != null).toList();
+    if (dated.isEmpty) {
+      return const EmptyState(
+        title: 'Aucune date planifiée',
+        message: 'Ajoutez une semaine de début ou une échéance aux tâches pour construire le diagramme de Gantt.',
+      );
+    }
+    DateTime startOf(Task task) => DateUtils.dateOnly(task.weekStart ?? task.dueDate!);
+    DateTime endOf(Task task) {
+      final end = DateUtils.dateOnly(task.dueDate ?? (task.weekStart ?? DateTime.now()).add(const Duration(days: 6)));
+      final start = startOf(task);
+      return end.isBefore(start) ? start : end;
+    }
+    var first = startOf(dated.first);
+    var last = endOf(dated.first);
+    for (final task in dated.skip(1)) {
+      if (startOf(task).isBefore(first)) first = startOf(task);
+      if (endOf(task).isAfter(last)) last = endOf(task);
+    }
+    final totalDays = last.difference(first).inDays + 1;
+    final timelineWidth = (totalDays * 22.0).clamp(560.0, 1600.0);
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: SizedBox(
+          width: 190 + timelineWidth,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                SizedBox(width: 190, child: Text('Tâche', style: AppText.caption)),
+                SizedBox(
+                  width: timelineWidth,
+                  height: 34,
+                  child: Stack(children: [
+                    for (var day = 0; day < totalDays; day += 7)
+                      Positioned(
+                        left: day / totalDays * timelineWidth,
+                        top: 0,
+                        child: Text(
+                          first.add(Duration(days: day)).day.toString() + '/' + first.add(Duration(days: day)).month.toString(),
+                          style: AppText.caption.copyWith(color: AppColors.ink500),
+                        ),
+                      ),
+                  ]),
+                ),
+              ]),
+              const Divider(height: 1),
+              for (final task in tasks)
+                SizedBox(
+                  height: 52,
+                  child: Row(children: [
+                    SizedBox(width: 190, child: Text(task.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.ui)),
+                    SizedBox(
+                      width: timelineWidth,
+                      height: 36,
+                      child: Stack(children: [
+                        Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(color: AppColors.surface2, borderRadius: BorderRadius.circular(6)))),
+                        if (task.weekStart != null || task.dueDate != null)
+                          Positioned(
+                            left: (startOf(task).difference(first).inDays / totalDays * timelineWidth).clamp(0.0, timelineWidth - 8),
+                            width: (((endOf(task).difference(startOf(task)).inDays + 1) / totalDays) * timelineWidth).clamp(8.0, timelineWidth),
+                            top: 9,
+                            child: Container(
+                              height: 18,
+                              decoration: BoxDecoration(
+                                color: task.status == TaskStatus.done ? AppColors.success : (task.status == TaskStatus.blocked ? AppColors.danger : AppColors.primary),
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                            ),
+                          ),
+                      ]),
+                    ),
+                  ]),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
