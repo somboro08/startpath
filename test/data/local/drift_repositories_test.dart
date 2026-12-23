@@ -306,6 +306,69 @@ void main() {
     expect(await memory.get(decision.id), isNull);
   });
 
+  test('document versions, metadata, archive and deletion persist', () async {
+    final repository = DriftDocumentRepository(database);
+    final now = DateTime.utc(2026, 12, 23);
+    final document = Document(
+      id: 'doc-lifecycle', projectId: 'project-a', name: 'Dossier',
+      kind: 'livrable', description: 'Dossier de candidature',
+      tags: const ['jury', 'administratif'], linkedTaskId: 'task-a',
+      updatedAt: now,
+      versions: [DocumentVersion(
+        id: 'v1', createdAt: now, label: 'v1',
+        fileName: 'dossier.pdf', mimeType: 'application/pdf',
+        sizeBytes: 4096, checksum: 'sha256:test', notes: 'Initial',
+      )],
+      recipients: const [], createdBy: 'test',
+    );
+    await repository.save(document);
+    expect(await repository.get(document.id), document);
+
+    final archived = Document(
+      id: document.id, projectId: document.projectId, name: document.name,
+      kind: document.kind, description: document.description, tags: document.tags,
+      linkedTaskId: document.linkedTaskId, updatedAt: now, archivedAt: now,
+      versions: document.versions, recipients: document.recipients,
+      createdBy: document.createdBy,
+    );
+    await repository.save(archived);
+    expect((await repository.get(document.id))?.isArchived, isTrue);
+
+    await repository.delete(document.id);
+    expect(await repository.get(document.id), isNull);
+    expect((await database.pendingRecords()).any((row) =>
+      row.entityType == 'document' && row.id == document.id && row.deletedAt != null), isTrue);
+  });
+
+  test('retry metadata survives restart and applies exponential backoff', () async {
+    final now = DateTime.utc(2026, 12, 23, 10);
+    await database.putRecord(type: 'project', id: 'retry-project', payload: '{"id":"retry-project"}');
+    final firstRetry = await database.recordSyncFailure('project', 'retry-project', 'timeout', now: now);
+    expect(firstRetry, now.add(const Duration(seconds: 2)));
+    expect(await database.eligiblePendingRecords(now: now), isEmpty);
+    expect(await database.eligiblePendingRecords(now: firstRetry), hasLength(1));
+
+    final secondRetry = await database.recordSyncFailure('project', 'retry-project', 'still offline', now: firstRetry);
+    expect(secondRetry, firstRetry.add(const Duration(seconds: 4)));
+    expect((await database.syncAttemptMetadata('project', 'retry-project'))['attempts'], 2);
+
+    await database.markRecordSynced('project', 'retry-project');
+    expect(await database.pendingSyncCount(), 0);
+    expect(await database.syncAttemptMetadata('project', 'retry-project'), isEmpty);
+  });
+
+  test('acknowledging a deleted record removes its tombstone', () async {
+    await database.putRecord(type: 'contact', id: 'deleted-contact', payload: '{"id":"deleted-contact"}');
+    await database.removeRecord('contact', 'deleted-contact');
+    await database.markRecordSynced('contact', 'deleted-contact');
+    expect(await database.record('contact', 'deleted-contact'), isNull);
+    expect((await database.pendingRecords()).any((row) => row.id == 'deleted-contact'), isFalse);
+  });
+
+  test('SQLite integrity check succeeds on a healthy database', () async {
+    await expectLater(database.validateIntegrity(), completes);
+  });
+
   test('local writes are queued for future synchronization', () async {
     final project = Project(
       id: 'project-queue',
