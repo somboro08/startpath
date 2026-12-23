@@ -284,6 +284,7 @@ class WorkshopsHubScreen extends StatelessWidget {
       ('pitches', 'Pitchs', AppIcons.message),
       ('dt', 'Design thinking', AppIcons.idea),
       ('5w', '5 pourquoi', AppIcons.flag),
+      ('workshop_archive', 'Sessions enregistrées', AppIcons.workshops),
     ];
     return GridView.count(
       padding: const EdgeInsets.all(24),
