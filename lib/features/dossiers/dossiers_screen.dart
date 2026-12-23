@@ -70,11 +70,14 @@ class _DossiersScreenState extends ConsumerState<DossiersScreen> {
                     return const Failure('Le destinataire est obligatoire.');
                   }
                   return Result.guard(() async {
+                    final project = await ref.read(projectRepositoryProvider).getCurrent();
+                    if (project == null) throw StateError('Aucun projet actif.');
                     final sections = {
                       for (final k in _defaultSections) k: '',
                     };
                     await ref.read(dossierRepositoryProvider).save(Dossier(
                           id: _uuid.v4(),
+                          projectId: project.id,
                           kind: kind,
                           targetName: name,
                           deadline: deadline,
@@ -146,6 +149,7 @@ class _DossiersScreenState extends ConsumerState<DossiersScreen> {
           'Brouillon — à valider :\n${draft.content}';
       await ref.read(dossierRepositoryProvider).save(Dossier(
             id: dossier.id,
+            projectId: dossier.projectId,
             kind: dossier.kind,
             targetName: dossier.targetName,
             deadline: dossier.deadline,
@@ -260,7 +264,11 @@ class _DossiersScreenState extends ConsumerState<DossiersScreen> {
     final dateFmt = DateFormat.yMMMd('fr');
 
     return StreamBuilder<List<Dossier>>(
-      stream: ref.watch(dossierRepositoryProvider).watchAll(),
+      stream: ref.watch(projectRepositoryProvider).watchCurrent().asyncExpand(
+        (project) => project == null
+            ? Stream<List<Dossier>>.value(const [])
+            : ref.watch(dossierRepositoryProvider).watchByProject(project.id),
+      ),
       builder: (context, snap) {
         if (snap.hasError) {
           return Center(
