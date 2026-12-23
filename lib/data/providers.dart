@@ -29,13 +29,47 @@ final exportServiceProvider =
     Provider<ExportService>((ref) => LocalPdfExportService());
 
 LocalDatabase? _appDb;
+Future<void>? _databaseInitialization;
 
-/// Open the local database before runApp. If initialization fails, repository
-/// providers retain their in-memory fallback so the application can still
-/// start and surface the persistence problem without crashing at bootstrap.
-Future<void> initLocalDatabase() async {
-  _appDb ??= LocalDatabase.open();
-  await _appDb!.customSelect('SELECT 1').get();
+/// Open and validate the local database before exposing it to repository
+/// providers. A failed candidate is closed and never published globally.
+Future<void> initLocalDatabase({
+  LocalDatabase Function()? databaseFactory,
+}) async {
+  final current = _appDb;
+  if (current != null) {
+    await current.customSelect('SELECT 1').get();
+    return;
+  }
+
+  final pending = _databaseInitialization;
+  if (pending != null) {
+    await pending;
+    return;
+  }
+
+  final initialization = _openAndValidateDatabase(
+    databaseFactory ?? LocalDatabase.open,
+  );
+  _databaseInitialization = initialization;
+  try {
+    await initialization;
+  } finally {
+    _databaseInitialization = null;
+  }
+}
+
+Future<void> _openAndValidateDatabase(
+  LocalDatabase Function() databaseFactory,
+) async {
+  final candidate = databaseFactory();
+  try {
+    await candidate.customSelect('SELECT 1').get();
+    _appDb = candidate;
+  } catch (_) {
+    await candidate.close();
+    rethrow;
+  }
 }
 
 LocalDatabase? get appDatabaseOrNull => _appDb;
