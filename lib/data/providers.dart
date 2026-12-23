@@ -65,6 +65,7 @@ Future<void> _openAndValidateDatabase(
   final candidate = databaseFactory();
   try {
     await candidate.customSelect('SELECT 1').get();
+    await candidate.validateIntegrity();
     _appDb = candidate;
   } catch (_) {
     await candidate.close();
