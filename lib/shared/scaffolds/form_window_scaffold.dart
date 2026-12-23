@@ -56,7 +56,7 @@ class _FormWindowScaffoldState extends State<FormWindowScaffold> {
           // Pop the dialog route with true (success).
           final nav = Navigator.of(context, rootNavigator: true);
           if (nav.canPop()) {
-            nav.pop(true);
+            nav.pop(result);
           }
         },
         failure: (msg, _) {
@@ -97,7 +97,7 @@ class _FormWindowScaffoldState extends State<FormWindowScaffold> {
     widget.onCancel?.call();
     if (mounted) {
       final nav = Navigator.of(context, rootNavigator: true);
-      if (nav.canPop()) nav.pop(false);
+      if (nav.canPop()) nav.pop();
     }
   }
 
