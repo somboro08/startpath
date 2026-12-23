@@ -92,7 +92,9 @@ abstract class ContactRepository {
 abstract class DocumentRepository {
   Stream<List<Document>> watchByProject(String projectId);
   Stream<List<Document>> watchAll();
+  Future<Document?> get(String id);
   Future<void> save(Document document);
+  Future<void> delete(String id);
 }
 
 abstract class BmcRepository {

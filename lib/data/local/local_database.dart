@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
@@ -113,6 +114,24 @@ class LocalDatabase extends _$LocalDatabase {
         .getSingleOrNull();
   }
 
+  Future<void> validateIntegrity() async {
+    // Check both the SQLite file and the exact schema used by repositories.
+    // PRAGMA integrity_check alone can pass when the expected table is absent.
+    final rows = await customSelect('PRAGMA integrity_check').get();
+    final result = rows.isEmpty ? null : rows.first.data.values.first;
+    if (result != 'ok') {
+      throw StateError('SQLite integrity check failed: $result');
+    }
+    await customSelect(
+      'SELECT entity_type, id, parent_id, payload, updated_at, sync_state, deleted_at '
+      'FROM local_records LIMIT 0',
+    ).get();
+  }
+
+  Future<void> checkpoint() async {
+    await customSelect('PRAGMA wal_checkpoint(TRUNCATE)').get();
+  }
+
   Future<int> pendingSyncCount() async {
     final count = localRecords.id.count();
     final query = selectOnly(localRecords)
@@ -121,10 +140,69 @@ class LocalDatabase extends _$LocalDatabase {
     return (await query.getSingle()).read(count) ?? 0;
   }
 
+  String _syncMetaId(String type, String id) => '$type:$id';
+
+  Future<Map<String, dynamic>> syncAttemptMetadata(String type, String id) async {
+    final row = await record('sync_meta', _syncMetaId(type, id));
+    if (row == null) return const {};
+    return jsonDecode(row.payload) as Map<String, dynamic>;
+  }
+
+  /// Persist retry metadata separately from the domain payload so a restart
+  /// never loses the retry schedule or mutates the user's entity data.
+  Future<DateTime> recordSyncFailure(
+    String type,
+    String id,
+    Object error, {
+    DateTime? now,
+  }) async {
+    final timestamp = (now ?? DateTime.now()).toUtc();
+    final previous = await syncAttemptMetadata(type, id);
+    final attempts = (previous['attempts'] as int? ?? 0) + 1;
+    final seconds = 1 << attempts.clamp(1, 12).toInt();
+    final delay = Duration(seconds: seconds.clamp(2, 3600).toInt());
+    final nextRetryAt = timestamp.add(delay);
+    final metaId = _syncMetaId(type, id);
+    await into(localRecords).insertOnConflictUpdate(
+      LocalRecordsCompanion.insert(
+        entityType: 'sync_meta',
+        id: metaId,
+        parentId: Value('$type:$id'),
+        payload: jsonEncode({
+          'entityType': type,
+          'recordId': id,
+          'attempts': attempts,
+          'lastError': error.toString(),
+          'lastAttemptAt': timestamp.toIso8601String(),
+          'nextRetryAt': nextRetryAt.toIso8601String(),
+        }),
+        updatedAt: timestamp.millisecondsSinceEpoch,
+        syncState: const Value('synced'),
+        deletedAt: const Value(null),
+      ),
+    );
+    return nextRetryAt;
+  }
+
   Future<void> markRecordSynced(String type, String id) async {
-    await (update(localRecords)
-          ..where((r) => r.entityType.equals(type) & r.id.equals(id)))
-        .write(const LocalRecordsCompanion(syncState: Value('synced')));
+    await transaction(() async {
+      final row = await (select(localRecords)
+            ..where((r) => r.entityType.equals(type) & r.id.equals(id)))
+          .getSingleOrNull();
+      if (row?.deletedAt != null) {
+        await (delete(localRecords)
+              ..where((r) => r.entityType.equals(type) & r.id.equals(id)))
+            .go();
+      } else {
+        await (update(localRecords)
+              ..where((r) => r.entityType.equals(type) & r.id.equals(id)))
+            .write(const LocalRecordsCompanion(syncState: Value('synced')));
+      }
+      await (delete(localRecords)
+            ..where((r) => r.entityType.equals('sync_meta') &
+                r.id.equals(_syncMetaId(type, id))))
+          .go();
+    });
   }
 
   Future<List<LocalRecord>> pendingRecords({int limit = 100}) {
@@ -133,5 +211,22 @@ class LocalDatabase extends _$LocalDatabase {
           ..orderBy([(r) => OrderingTerm.asc(r.updatedAt)])
           ..limit(limit))
         .get();
+  }
+
+  Future<List<LocalRecord>> eligiblePendingRecords({
+    DateTime? now,
+    int limit = 100,
+  }) async {
+    final timestamp = (now ?? DateTime.now()).toUtc();
+    final candidates = await pendingRecords(limit: limit);
+    final eligible = <LocalRecord>[];
+    for (final row in candidates) {
+      final metadata = await syncAttemptMetadata(row.entityType, row.id);
+      final retryAt = metadata['nextRetryAt'] as String?;
+      if (retryAt == null || !DateTime.parse(retryAt).isAfter(timestamp)) {
+        eligible.add(row);
+      }
+    }
+    return eligible;
   }
 }

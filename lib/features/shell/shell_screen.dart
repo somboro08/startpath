@@ -306,6 +306,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final syncService = ref.watch(syncServiceProvider);
     final projectAsync = ref.watch(projectRepositoryProvider).watchCurrent();
 
     return StreamBuilder<Project?>(
@@ -479,18 +480,26 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                                 ],
                               ),
                       ),
-                      AppStatusBar(
-                        left: Text(
-                          project == null
-                              ? 'SQLite local · aucun projet'
-                              : AppStrings.syncUpToDate,
-                        ),
-                        center: Text(
-                          project == null
-                              ? '\u2014'
-                              : 'Etape ${_stageNumber(project, stages)} / ${stages.length}',
-                        ),
-                        right: const Text('local'),
+                      StreamBuilder<SyncState>(
+                        stream: syncService.state,
+                        initialData: syncService.current,
+                        builder: (context, syncSnapshot) {
+                          final syncState = syncSnapshot.data ?? syncService.current;
+                          final status = syncState == SyncState.offline
+                              ? 'Hors ligne · ${syncService.pendingCount} en attente'
+                              : syncService.pendingCount > 0
+                                  ? '${syncService.pendingCount} opération(s) en attente'
+                                  : 'Données locales à jour';
+                          return AppStatusBar(
+                            left: Text(project == null ? 'SQLite local · aucun projet' : status),
+                            center: Text(
+                              project == null
+                                  ? '\u2014'
+                                  : 'Etape ${_stageNumber(project, stages)} / ${stages.length}',
+                            ),
+                            right: const Text('local'),
+                          );
+                        },
                       ),
                     ],
                   ),

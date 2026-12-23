@@ -54,9 +54,14 @@ class _FormWindowScaffoldState extends State<FormWindowScaffold> {
       result.when(
         success: (_) {
           // Pop the dialog route with true (success).
-          final nav = Navigator.of(context, rootNavigator: true);
+          final nav = Navigator.of(context);
           if (nav.canPop()) {
-            nav.pop(true);
+            nav.pop(result);
+          } else {
+            setState(() {
+              _error = 'Le formulaire ne peut pas être fermé pour le moment.';
+              _busy = false;
+            });
           }
         },
         failure: (msg, _) {
@@ -96,8 +101,8 @@ class _FormWindowScaffoldState extends State<FormWindowScaffold> {
     }
     widget.onCancel?.call();
     if (mounted) {
-      final nav = Navigator.of(context, rootNavigator: true);
-      if (nav.canPop()) nav.pop(false);
+      final nav = Navigator.of(context);
+      if (nav.canPop()) nav.pop();
     }
   }
 

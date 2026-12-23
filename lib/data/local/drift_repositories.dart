@@ -1,9 +1,6 @@
-import 'dart:async';
-
 import '../../core/windows/ui_state.dart';
 import '../../domain/entities/entities.dart';
 import '../../domain/enums/enums.dart';
-import '../../services/sync_service.dart';
 import '../repositories/repository_interfaces.dart';
 import '../repositories/ui_state_repository.dart';
 import 'entity_codec.dart';
@@ -65,9 +62,22 @@ class DriftProjectRepository extends DriftRepositoryBase
       _unique(await list<Project>('project'));
 
   @override
-  Stream<Project?> watchCurrent() =>
-      watchRecordsOf<Project>('project', parentId: 'current')
-          .map((items) => items.isEmpty ? null : items.first);
+  Stream<Project?> watchCurrent() => db.watchRecords('project').map((rows) {
+        if (rows.isEmpty) return null;
+
+        // Older/local catalog entries may be stored with parentId='all' (or
+        // null) and no explicit current marker. Never hide those projects:
+        // prefer the marked current project, otherwise use the newest one.
+        final currentRows =
+            rows.where((row) => row.parentId == 'current').toList();
+        final candidates = currentRows.isNotEmpty ? currentRows : rows;
+        candidates.sort((a, b) {
+          final first = decode<Project>(a);
+          final second = decode<Project>(b);
+          return second.createdAt.compareTo(first.createdAt);
+        });
+        return decode<Project>(candidates.first);
+      });
 
   @override
   Future<Project?> getCurrent() async {
@@ -295,8 +305,12 @@ class DriftDocumentRepository extends DriftRepositoryBase
   @override
   Stream<List<Document>> watchAll() => watchRecordsOf<Document>('document');
   @override
+  Future<Document?> get(String id) => super.readRecord<Document>('document', id);
+  @override
   Future<void> save(Document value) =>
       saveRecord('document', value.id, value, parentId: value.projectId);
+  @override
+  Future<void> delete(String id) => deleteRecord('document', id);
 }
 
 class DriftBmcRepository extends DriftRepositoryBase implements BmcRepository {
@@ -387,45 +401,6 @@ class DriftUiStateRepository extends DriftRepositoryBase
   @override
   Future<void> save(UiState value) =>
       saveRecord('ui_state', 'main', value, parentId: 'main');
-}
-
-class LocalSyncService implements SyncService {
-  LocalSyncService(this.db) {
-    refresh();
-    _changes = db.select(db.localRecords).watch().listen((_) => refresh());
-  }
-  final LocalDatabase db;
-  final _controller = StreamController<SyncState>.broadcast();
-  late final StreamSubscription<List<LocalRecord>> _changes;
-  SyncState _current = SyncState.offline;
-  int pendingCount = 0;
-
-  @override
-  SyncState get current => _current;
-  @override
-  Stream<SyncState> get state => _controller.stream;
-
-  Future<void> refresh() async {
-    pendingCount = await db.pendingSyncCount();
-    await setState(SyncState.offline);
-  }
-
-  @override
-  Future<void> setState(SyncState state) async {
-    _current = state;
-    if (!_controller.isClosed) _controller.add(state);
-  }
-
-  @override
-  Future<void> markPending(int count) async {
-    pendingCount = count;
-    await setState(SyncState.offline);
-  }
-
-  Future<void> dispose() async {
-    await _changes.cancel();
-    await _controller.close();
-  }
 }
 
 class DriftWorkshopRepository extends DriftRepositoryBase

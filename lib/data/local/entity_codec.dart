@@ -83,9 +83,13 @@ Map<String, dynamic> encodeEntity(Object value) {
   }
   if (value is Document) {
     return {'id': value.id, 'stageId': value.stageId, 'projectId': value.projectId, 'name': value.name, 'kind': value.kind,
-      'createdBy': value.createdBy,
+      'createdBy': value.createdBy, 'description': value.description, 'tags': value.tags,
+      'linkedTaskId': value.linkedTaskId, 'linkedInitiativeId': value.linkedInitiativeId,
+      'updatedAt': _iso(value.updatedAt), 'archivedAt': _iso(value.archivedAt),
       'versions': value.versions.map((v) => {'id': v.id, 'createdAt': _iso(v.createdAt),
-        'label': v.label, 'contentPath': v.contentPath}).toList(),
+        'label': v.label, 'contentPath': v.contentPath, 'fileName': v.fileName,
+        'mimeType': v.mimeType, 'sizeBytes': v.sizeBytes, 'checksum': v.checksum,
+        'notes': v.notes}).toList(),
       'recipients': value.recipients.map((r) => {'name': r.name, 'sentAt': _iso(r.sentAt),
         'note': r.note}).toList()};
   }
@@ -207,10 +211,16 @@ Object decodeEntity(String type, String payload) {
     case 'document':
       return Document(id: j['id'] as String, stageId: j['stageId'] as String?, projectId: j['projectId'] as String?,
         name: j['name'] as String, kind: j['kind'] as String, createdBy: j['createdBy'] as String,
+        description: j['description'] as String? ?? '', tags: _strings(j['tags']),
+        linkedTaskId: j['linkedTaskId'] as String?, linkedInitiativeId: j['linkedInitiativeId'] as String?,
+        updatedAt: _date(j['updatedAt']), archivedAt: _date(j['archivedAt']),
         versions: (j['versions'] as List<dynamic>).map((v) {
           final m = v as Map<String, dynamic>;
           return DocumentVersion(id: m['id'] as String, createdAt: _date(m['createdAt'])!,
-            label: m['label'] as String, contentPath: m['contentPath'] as String?);
+            label: m['label'] as String, contentPath: m['contentPath'] as String?,
+            fileName: m['fileName'] as String?, mimeType: m['mimeType'] as String?,
+            sizeBytes: m['sizeBytes'] as int?, checksum: m['checksum'] as String?,
+            notes: m['notes'] as String?);
         }).toList(),
         recipients: (j['recipients'] as List<dynamic>).map((v) {
           final m = v as Map<String, dynamic>;

@@ -1,73 +1,95 @@
 # Stockage local et synchronisation — Pilota
 
-## Architecture actuelle
+## Architecture locale
 
-StartPath utilise SQLite via Drift comme source de vérité locale. Le fichier
-`startpath.sqlite` est créé dans le répertoire Application Support du système,
-et non dans le dossier d'installation du logiciel.
+SQLite via Drift est la source de vérité locale. Le fichier `startpath.sqlite`
+est conservé dans le répertoire Application Support du système. Les écrans
+utilisent les contrats de `repository_interfaces.dart`; les adaptateurs
+`Drift*Repository` assurent la persistance. Les repositories mémoire restent réservés aux tests et aux scénarios sans tentative
+SQLite échouée. Si l'ouverture ou la validation de SQLite échoue, les écritures
+mémoire sont bloquées : l'application affiche une erreur récupérable au lieu de
+présenter un faux catalogue vide ou de confirmer une sauvegarde volatile.
 
-Les écrans continuent d'utiliser les contrats définis dans
-`lib/data/repositories/repository_interfaces.dart`. Les implémentations de
-production sont les adaptateurs `Drift*Repository` de
-`lib/data/local/drift_repositories.dart`. Les repositories mémoire restent
-disponibles pour les scénarios de démonstration/tests qui les utilisent.
+La table `local_records` contient les agrégats JSON et les métadonnées de
+persistance : `entity_type`, `id`, `parent_id`, `payload`, `updated_at`,
+`sync_state` et `deleted_at`. Les codecs explicites de
+`entity_codec.dart` garantissent la compatibilité des données déjà enregistrées.
 
-## Modèle de stockage
+## Documents
 
-La table `local_records` conserve les entités sous forme de payload JSON
-versionnable, avec des colonnes indexables :
-- `entity_type` et `id` : clé primaire composite ;
-- `parent_id` : filtre de rattachement (projet, étape, membre, tâche) ;
-- `payload` : représentation JSON explicite de l'entité ;
-- `updated_at` : date UTC de dernière écriture ;
-- `sync_state` : `pending` ou `synced` ;
-- `deleted_at` : tombstone pour propager ultérieurement les suppressions.
+Un document appartient explicitement à un projet et peut contenir :
+- un type, une description et des mots-clés ;
+- un rattachement à une étape, une tâche ou une initiative ;
+- plusieurs versions datées, avec libellé, nom et type MIME, taille,
+  empreinte et notes facultatives ;
+- les destinataires auxquels il a été transmis ;
+- une date d'archivage et une date de dernière modification.
 
-Les conversions JSON sont explicites dans `entity_codec.dart`. Ne pas utiliser
-de sérialisation par réflexion : chaque nouveau type doit disposer d'un mapping
-aller-retour et d'un test.
+L'archivage conserve le document et son historique. La suppression crée un
+tombstone local, afin qu'une future synchronisation puisse répliquer l'action.
+Les anciens payloads restent lisibles : les nouveaux champs facultatifs
+reçoivent des valeurs par défaut lors du décodage.
 
-## Garanties locales
+Chaque nouvelle version peut importer un fichier (limite actuelle : 50 Mo).
+Le contenu est copié dans le répertoire Application Support, sous
+`Pilotage/documents/<project>/<document>/`, avec un nom de stockage unique.
+Le chemin relatif, le nom original, le type MIME, la taille et l'empreinte
+SHA-256 sont conservés dans la version. Le fichier est donc disponible hors
+ligne sur cet appareil ; il n'est pas encore répliqué vers un serveur distant.
 
-- Une écriture n'est considérée terminée qu'après son commit SQLite.
-- Les abonnements des repositories reposent sur les requêtes Drift réactives.
-- Les suppressions sont conservées comme tombstones et ne sont plus visibles
-  dans les requêtes normales.
-- Les écritures sont ajoutées à l'outbox locale avec l'état `pending`.
-- Les transactions multi-enregistrements utilisent `db.transaction`.
-- La base utilise WAL et les clés étrangères SQLite.
+## File locale et reprises
 
-## Synchronisation distante
+Chaque écriture métier est persistée avant d'être considérée comme terminée et
+reste marquée `pending` jusqu'à un accusé de réception distant explicite.
+Les suppressions restent sous forme de tombstones. L'outbox est ordonnée par
+date de modification.
 
-La synchronisation distante n'est volontairement pas activée : aucun endpoint
-d'API, mécanisme d'authentification ou politique de résolution de conflits n'est
-configuré dans ce dépôt. `LocalSyncService` expose donc l'état `offline` et
-observe le nombre d'opérations en attente, sans simuler un succès réseau.
+Les tentatives et erreurs de synchronisation sont conservées dans des
+enregistrements internes `sync_meta`, séparés du JSON métier. Le délai de
+reprise augmente exponentiellement (2 s, 4 s, 8 s…), avec un plafond d'une
+heure. Une tentative n'est éligible qu'une fois son `nextRetryAt` atteint.
+Après confirmation distante, l'enregistrement est marqué synchronisé et ses
+métadonnées de tentative sont supprimées ; un tombstone confirmé est supprimé
+physiquement.
 
-Pour brancher un serveur ultérieurement :
-1. Lire les lignes en attente avec `LocalDatabase.pendingRecords()`.
-2. Envoyer chaque mutation avec son type, son identifiant, son payload et sa
-   date de modification.
-3. Utiliser les tombstones pour répliquer les suppressions.
-4. Marquer une ligne `synced` uniquement après confirmation distante.
-5. Définir une stratégie de conflit (version serveur, horodatage et/ou révision)
-   avant d'autoriser les écritures multi-appareils.
-6. Réessayer les opérations après perte de réseau sans bloquer l'interface.
+Le service expose l'état hors ligne et le nombre d'opérations en attente dans
+la barre d'état. Il n'invente jamais de succès réseau.
 
-## Migrations et validation
+## Intégrité et récupération
 
-Le schéma est versionné dans `LocalDatabase.schemaVersion`. Toute évolution
-structurelle doit incrémenter cette version et ajouter une migration testée.
-La CI exécute `build_runner`, `flutter analyze` et les tests Flutter ; les tests
-sont bloquants avant le build Windows.
+- L'ouverture valide la connexion SQLite, exécute `PRAGMA integrity_check` et
+  vérifie les colonnes de `local_records` avant de publier la base aux repositories.
+- Le catalogue projet relit tous les projets, privilégie le marqueur `current`
+  et conserve un repli déterministe sur le projet le plus récent pour les données
+  historiques sans marqueur actif.
+- L'écran d'accueil du catalogue distingue chargement, catalogue vide et erreur
+  SQL ; il affiche des placeholders pendant la lecture et permet de réessayer.
+- Une erreur d'intégrité interrompt l'initialisation au lieu d'effacer ou de
+  recréer silencieusement les données.
+- SQLite utilise WAL, `synchronous=NORMAL` et les clés étrangères.
+- `checkpoint()` permet de consolider le journal WAL lors d'une opération de
+  maintenance contrôlée.
+- Toute évolution structurelle doit incrémenter `schemaVersion` et être
+  accompagnée d'une migration testée.
 
-## Limites à connaître
+## Limite réseau explicite
 
-- Les données sont persistées localement mais ne sont pas encore synchronisées
-  entre plusieurs appareils.
-- La base locale n'est pas chiffrée par cette implémentation. Ne pas y stocker
-  de secrets d'authentification ou de données réglementées sans ajouter une
-  protection adaptée au modèle de menace.
-- La première version crée une nouvelle base locale ; les anciennes données
-  issues du `MemoryStore` étaient volatiles et ne peuvent pas être récupérées
-  après fermeture de l'ancienne application.
+Aucun endpoint distant, transport authentifié, compte utilisateur ou politique
+de résolution de conflits multi-appareils n'est configuré dans ce dépôt. La
+file, les tombstones, le backoff et les accusés de réception sont donc les
+fondations locales prêtes à être branchées ; **la réplication entre appareils
+n'est pas encore active**. Ne marquez jamais une ligne synchronisée avant une
+confirmation du serveur.
+
+Avant d'activer un serveur, il faudra définir l'identité du propriétaire des
+données, les autorisations, les versions/révisions serveur, les conflits,
+l'idempotence des mutations et la protection des données en transit et au repos.
+La base locale n'est pas chiffrée par cette implémentation : ne pas y stocker
+de secrets ou de données réglementées sans protection adaptée.
+
+## Validation
+
+La CI exécute la génération de code, l'analyse Flutter, les tests et le build
+Windows. Les tests doivent couvrir les codecs anciens/nouveaux, l'isolation par
+projet, la persistance après réouverture SQLite, les tombstones et les délais
+de reprise.

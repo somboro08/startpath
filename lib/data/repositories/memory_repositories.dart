@@ -455,9 +455,18 @@ class MemoryDocumentRepository implements DocumentRepository {
   }
 
   @override
+  Future<Document?> get(String id) async => _store.documents[id];
+
+  @override
   Future<void> save(Document value) async {
     _store.documents[value.id] = value;
     _store.notify('document', value.id);
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    _store.documents.remove(id);
+    _store.notify('document', id);
   }
 }
 

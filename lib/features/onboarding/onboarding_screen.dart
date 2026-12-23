@@ -71,8 +71,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       // Generate roadmap when entering step 4
       setState(() => _busy = true);
       final result = await ctrl.generateRoadmap();
-      setState(() => _busy = false);
       if (!mounted) return;
+      setState(() => _busy = false);
       result.when(
         success: (_) => ctrl.goTo(4),
         failure: (msg, _) => setState(() => _error = msg),
@@ -83,8 +83,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     if (draft.step == 5) {
       setState(() => _busy = true);
       final result = await ctrl.createProject();
-      setState(() => _busy = false);
       if (!mounted) return;
+      setState(() => _busy = false);
       result.when(
         success: (_) {
           ctrl.reset();
