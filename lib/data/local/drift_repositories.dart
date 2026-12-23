@@ -62,9 +62,22 @@ class DriftProjectRepository extends DriftRepositoryBase
       _unique(await list<Project>('project'));
 
   @override
-  Stream<Project?> watchCurrent() =>
-      watchRecordsOf<Project>('project', parentId: 'current')
-          .map((items) => items.isEmpty ? null : items.first);
+  Stream<Project?> watchCurrent() => db.watchRecords('project').map((rows) {
+        if (rows.isEmpty) return null;
+
+        // Older/local catalog entries may be stored with parentId='all' (or
+        // null) and no explicit current marker. Never hide those projects:
+        // prefer the marked current project, otherwise use the newest one.
+        final currentRows =
+            rows.where((row) => row.parentId == 'current').toList();
+        final candidates = currentRows.isNotEmpty ? currentRows : rows;
+        candidates.sort((a, b) {
+          final first = decode<Project>(a);
+          final second = decode<Project>(b);
+          return second.createdAt.compareTo(first.createdAt);
+        });
+        return decode<Project>(candidates.first);
+      });
 
   @override
   Future<Project?> getCurrent() async {
