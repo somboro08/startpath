@@ -335,6 +335,14 @@ class MemoryJournalRepository implements JournalRepository {
   final MemoryStore _store;
 
   @override
+  Stream<List<JournalEntry>> watchByProject(String projectId, {int limit = 50, int offset = 0}) async* {
+    yield _page(limit, offset, projectId: projectId);
+    await for (final e in _store.changes) {
+      if (e.entityType == 'journal') yield _page(limit, offset, projectId: projectId);
+    }
+  }
+
+  @override
   Stream<List<JournalEntry>> watchAll({int limit = 50, int offset = 0}) async* {
     yield _page(limit, offset);
     await for (final e in _store.changes) {
@@ -342,8 +350,8 @@ class MemoryJournalRepository implements JournalRepository {
     }
   }
 
-  List<JournalEntry> _page(int limit, int offset) {
-    final sorted = List<JournalEntry>.from(_store.journal)
+  List<JournalEntry> _page(int limit, int offset, {String? projectId}) {
+    final sorted = _store.journal.where((entry) => projectId == null || entry.projectId == projectId).toList()
       ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
     return sorted.skip(offset).take(limit).toList();
   }
