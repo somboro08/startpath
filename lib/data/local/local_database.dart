@@ -153,8 +153,8 @@ class LocalDatabase extends _$LocalDatabase {
     final timestamp = (now ?? DateTime.now()).toUtc();
     final previous = await syncAttemptMetadata(type, id);
     final attempts = (previous['attempts'] as int? ?? 0) + 1;
-    final seconds = 1 << attempts.clamp(1, 12);
-    final delay = Duration(seconds: seconds.clamp(2, 3600));
+    final seconds = 1 << attempts.clamp(1, 12).toInt();
+    final delay = Duration(seconds: seconds.clamp(2, 3600).toInt());
     final nextRetryAt = timestamp.add(delay);
     final metaId = _syncMetaId(type, id);
     await into(localRecords).insertOnConflictUpdate(
