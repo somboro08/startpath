@@ -419,6 +419,7 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
     final dependencies = <String>{...?task?.dependsOnTaskIds}..remove(task?.id);
     TaskPriority priority = task?.priority ?? TaskPriority.normal;
     DateTime? dueDate = task?.dueDate;
+    DateTime? weekStart = task?.weekStart;
     final result = await showDialog<Result<void>>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -446,7 +447,7 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
                   ? Task(id: taskId, stageId: widget.stageId, title: name,
                       note: note.text.trim().isEmpty ? null : note.text.trim(),
                       assigneeId: assignee, status: TaskStatus.todo, origin: TaskOrigin.created,
-                      estimateMinutes: minutes, priority: priority, dueDate: dueDate,
+                      estimateMinutes: minutes, priority: priority, dueDate: dueDate, weekStart: weekStart,
                       dependsOnTaskIds: dependencies.toList())
                   : task.copyWith(title: name, note: note.text.trim(),
                       clearNote: note.text.trim().isEmpty, assigneeId: assignee,
@@ -487,6 +488,18 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
                   onChanged: (v) => local(() => assignee = v),
                 ),
                 const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.play_circle_outline, size: 16),
+                  label: Text(weekStart == null ? 'Définir le début planifié' : 'Début : ${weekStart!.day}/${weekStart!.month}/${weekStart!.year}'),
+                  onPressed: () async {
+                    final picked = await showDatePicker(context: ctx, initialDate: weekStart ?? DateTime.now(), firstDate: DateTime(2020), lastDate: DateTime(2100));
+                    if (picked != null) local(() => weekStart = picked);
+                  },
+                ),
+                if (weekStart != null) TextButton(
+                  onPressed: () => local(() => weekStart = null),
+                  child: const Text('Retirer la date de début'),
+                ),
                 OutlinedButton.icon(
                   icon: const Icon(Icons.calendar_today_outlined, size: 16),
                   label: Text(dueDate == null ? 'Ajouter une échéance' : 'Échéance : ${dueDate!.day}/${dueDate!.month}/${dueDate!.year}'),
