@@ -16,6 +16,13 @@ class Initiative extends Equatable {
     this.outcomeBenefit,
     this.progressImpact,
     this.summary,
+    this.objective,
+    this.targetValue,
+    this.actualValue,
+    this.metricUnit,
+    this.priorityScore = 3,
+    this.strategicFitScore = 3,
+    this.effortScore = 3,
   });
 
   final String id;
@@ -30,6 +37,17 @@ class Initiative extends Equatable {
   final String? outcomeBenefit;
   final String? progressImpact;
   final String? summary;
+  final String? objective;
+  final double? targetValue;
+  final double? actualValue;
+  final String? metricUnit;
+  final int priorityScore;
+  final int strategicFitScore;
+  final int effortScore;
+
+  /// Weighted score on 5: impact and strategic fit matter more than effort.
+  double get evaluationScore =>
+      (priorityScore * 2 + strategicFitScore * 2 + (6 - effortScore)) / 5;
 
   Initiative copyWith({
     String? id,
@@ -44,6 +62,13 @@ class Initiative extends Equatable {
     String? outcomeBenefit,
     String? progressImpact,
     String? summary,
+    String? objective,
+    double? targetValue,
+    double? actualValue,
+    String? metricUnit,
+    int? priorityScore,
+    int? strategicFitScore,
+    int? effortScore,
   }) {
     return Initiative(
       id: id ?? this.id,
@@ -58,6 +83,13 @@ class Initiative extends Equatable {
       outcomeBenefit: outcomeBenefit ?? this.outcomeBenefit,
       progressImpact: progressImpact ?? this.progressImpact,
       summary: summary ?? this.summary,
+      objective: objective ?? this.objective,
+      targetValue: targetValue ?? this.targetValue,
+      actualValue: actualValue ?? this.actualValue,
+      metricUnit: metricUnit ?? this.metricUnit,
+      priorityScore: priorityScore ?? this.priorityScore,
+      strategicFitScore: strategicFitScore ?? this.strategicFitScore,
+      effortScore: effortScore ?? this.effortScore,
     );
   }
 
@@ -75,5 +107,12 @@ class Initiative extends Equatable {
         outcomeBenefit,
         progressImpact,
         summary,
+        objective,
+        targetValue,
+        actualValue,
+        metricUnit,
+        priorityScore,
+        strategicFitScore,
+        effortScore,
       ];
 }
