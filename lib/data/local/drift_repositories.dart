@@ -235,13 +235,21 @@ class DriftJournalRepository extends DriftRepositoryBase
     implements JournalRepository {
   DriftJournalRepository(super.db);
   @override
+  Stream<List<JournalEntry>> watchByProject(String projectId, {int limit = 50, int offset = 0}) =>
+      _watchJournal(parentId: projectId, limit: limit, offset: offset);
+
+  @override
   Stream<List<JournalEntry>> watchAll({int limit = 50, int offset = 0}) =>
-      watchRecordsOf<JournalEntry>('journal').map((items) {
+      _watchJournal(limit: limit, offset: offset);
+
+  Stream<List<JournalEntry>> _watchJournal({String? parentId, required int limit, required int offset}) =>
+      watchRecordsOf<JournalEntry>('journal', parentId: parentId).map((items) {
         items.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
         return items.skip(offset).take(limit).toList();
       });
+
   @override
-  Future<void> add(JournalEntry value) => saveRecord('journal', value.id, value);
+  Future<void> add(JournalEntry value) => saveRecord('journal', value.id, value, parentId: value.projectId);
 }
 
 class DriftInitiativeRepository extends DriftRepositoryBase
