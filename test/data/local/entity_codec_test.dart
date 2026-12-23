@@ -43,8 +43,11 @@ void main() {
         organization: 'Organisation', roleTitle: 'Rôle', channel: 'email',
         sourceInitiativeId: 'i', nextFollowUp: now, notes: 'Note')),
       ('document', Document(id: 'd', projectId: 'p', name: 'Document', kind: 'pdf', createdBy: 'm',
-        stageId: 's', versions: [DocumentVersion(id: 'v', createdAt: now,
-          label: 'v1', contentPath: 'docs/v1.pdf')],
+        stageId: 's', description: 'Dossier de candidature', tags: const ['jury', 'administratif'],
+        linkedTaskId: 't1', linkedInitiativeId: 'i1', updatedAt: now, archivedAt: now,
+        versions: [DocumentVersion(id: 'v', createdAt: now,
+          label: 'v1', contentPath: 'docs/v1.pdf', fileName: 'candidature.pdf',
+          mimeType: 'application/pdf', sizeBytes: 2048, checksum: 'sha256:abc', notes: 'Version validée')],
         recipients: [DocumentRecipient(name: 'Équipe', sentAt: now, note: 'Pour avis')])),
       ('bmc', BmcVersion(id: 'b', projectId: 'p', createdAt: now, label: 'V1',
         blocks: const [BmcBlock(key: 'valueProposition', text: 'Valeur',
@@ -79,5 +82,15 @@ void main() {
       final json = jsonEncode(encodeEntity(value));
       expect(decodeEntity(type, json), value, reason: 'round-trip for $type');
     }
+  });
+
+  test('legacy document payloads decode with safe metadata defaults', () {
+    const legacy = '{"id":"legacy","stageId":"s","projectId":"p","name":"Ancien","kind":"document","createdBy":"local","versions":[{"id":"v1","createdAt":"2026-12-20T12:00:00.000Z","label":"v1","contentPath":null}],"recipients":[]}';
+    final document = decodeEntity('document', legacy) as Document;
+    expect(document.name, 'Ancien');
+    expect(document.description, isEmpty);
+    expect(document.tags, isEmpty);
+    expect(document.archivedAt, isNull);
+    expect(document.versions.single.fileName, isNull);
   });
 }
