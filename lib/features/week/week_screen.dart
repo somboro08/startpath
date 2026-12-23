@@ -41,7 +41,12 @@ class _WeekScreenState extends ConsumerState<WeekScreen> {
     });
   }
 
-  Future<String?> _projectIdForTask(Task task) async {\n    final stage = await ref.read(stageRepositoryProvider).get(task.stageId);\n    return stage?.projectId;\n  }\n\n  Future<void> _confirmCommitments(List<String> taskIds) async {
+  Future<String?> _projectIdForTask(Task task) async {
+    final stage = await ref.read(stageRepositoryProvider).get(task.stageId);
+    return stage?.projectId;
+  }
+
+  Future<void> _confirmCommitments(List<String> taskIds) async {
     final memberId = _memberId;
     if (memberId == null) {
       setState(() => _error = 'Aucun membre sélectionné.');
@@ -113,7 +118,8 @@ class _WeekScreenState extends ConsumerState<WeekScreen> {
                           kind: JournalKind.taskDone,
                           title: 'Tâche terminée',
                           summary: task.title,
-                          projectId: await _projectIdForTask(task),\n                          linkedEntityType: 'task',
+                          projectId: await _projectIdForTask(task),
+                          linkedEntityType: 'task',
                           linkedEntityId: task.id,
                           occurredAt: now,
                         ));
