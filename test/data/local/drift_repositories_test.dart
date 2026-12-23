@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:io';
+
+import 'package:drift/native.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 
@@ -174,6 +177,46 @@ void main() {
     expect((await documentRepo.watchByProject('b').first).map((v) => v.id), ['doc-b']);
     expect((await pitchRepo.watchByProject('b').first).map((v) => v.id), ['pitch-b']);
     expect((await dossierRepo.watchByProject('b').first).map((v) => v.id), ['dossier-b']);
+  });
+
+  test('project-owned records survive closing and reopening a SQLite file', () async {
+    final directory = await Directory.systemTemp.createTemp('pilota-db-reopen-');
+    final file = File('${directory.path}/pilota.sqlite');
+    var fileDatabase = LocalDatabase(NativeDatabase(file));
+
+    try {
+      final project = Project(
+        id: 'persisted-project',
+        name: 'Persistant',
+        problem: 'Test de réouverture',
+        targetAudience: 'Équipe',
+        currentStageId: 'stage-1',
+        createdAt: DateTime.utc(2026, 12, 22),
+      );
+      await DriftProjectRepository(fileDatabase).save(project);
+      await DriftTransactionRepository(fileDatabase).save(Transaction(
+        id: 'persisted-transaction',
+        projectId: project.id,
+        kind: TransactionKind.income,
+        amountMinor: 42000,
+        currency: 'XOF',
+        occurredAt: DateTime.utc(2026, 12, 22),
+      ));
+      await fileDatabase.close();
+
+      fileDatabase = LocalDatabase(NativeDatabase(file));
+      expect(await DriftProjectRepository(fileDatabase).getCurrent(), project);
+      expect(
+        (await DriftTransactionRepository(fileDatabase)
+                .watchByProject(project.id)
+                .first)
+            .map((item) => item.id),
+        ['persisted-transaction'],
+      );
+    } finally {
+      await fileDatabase.close();
+      await directory.delete(recursive: true);
+    }
   });
 
   test('local writes are queued for future synchronization', () async {
