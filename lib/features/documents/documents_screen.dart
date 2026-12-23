@@ -147,7 +147,8 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
   Future<void> _toggleArchive(Document document) async {
     final now = ref.read(clockProvider).now();
     await ref.read(documentRepositoryProvider).save(_copyDocument(
-      document, archivedAt: document.isArchived ? null : now, updatedAt: now,
+      document, archivedAt: document.isArchived ? null : now,
+      clearArchivedAt: document.isArchived, updatedAt: now,
     ));
     if (mounted) AppToast.show(context, message: document.isArchived ? 'Document restauré' : 'Document archivé');
   }
