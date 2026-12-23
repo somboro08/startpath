@@ -41,6 +41,11 @@ class _WeekScreenState extends ConsumerState<WeekScreen> {
     });
   }
 
+  Future<String?> _projectIdForTask(Task task) async {
+    final stage = await ref.read(stageRepositoryProvider).get(task.stageId);
+    return stage?.projectId;
+  }
+
   Future<void> _confirmCommitments(List<String> taskIds) async {
     final memberId = _memberId;
     if (memberId == null) {
@@ -113,6 +118,7 @@ class _WeekScreenState extends ConsumerState<WeekScreen> {
                           kind: JournalKind.taskDone,
                           title: 'Tâche terminée',
                           summary: task.title,
+                          projectId: await _projectIdForTask(task),
                           linkedEntityType: 'task',
                           linkedEntityId: task.id,
                           occurredAt: now,
@@ -165,6 +171,7 @@ class _WeekScreenState extends ConsumerState<WeekScreen> {
                                   kind: JournalKind.taskDone,
                                   title: 'Tâche terminée (sans preuve)',
                                   summary: task.title,
+                                  projectId: await _projectIdForTask(task),
                                   linkedEntityType: 'task',
                                   linkedEntityId: task.id,
                                   occurredAt: clock.now(),
@@ -217,6 +224,7 @@ class _WeekScreenState extends ConsumerState<WeekScreen> {
                       kind: JournalKind.taskDone,
                       title: 'Tâche bloquée',
                       summary: '${task.title} — $reason',
+                      projectId: await _projectIdForTask(task),
                       linkedEntityType: 'task',
                       linkedEntityId: task.id,
                       occurredAt: ref.read(clockProvider).now(),
