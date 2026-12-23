@@ -86,14 +86,11 @@ class _FiveWhysScreenState extends ConsumerState<FiveWhysScreen> {
         whys: whys,
         rootCause: _rootCause ?? whys.last,
       );
-      // Persist as journal + optional tasks (no dedicated repo table in memory yet)
+      // Save the full workshop and optionally turn its root cause into an action.
       String? taskId;
       if (createTasks) {
-        final project =
-            await ref.read(projectRepositoryProvider).getCurrent();
-        if (project != null) {
-          taskId = _uuid.v4();
-          await ref.read(taskRepositoryProvider).save(Task(
+        taskId = _uuid.v4();
+        await ref.read(taskRepositoryProvider).save(Task(
                 id: taskId,
                 stageId: project.currentStageId,
                 title: 'Agir sur : ${session.rootCause}',
@@ -101,7 +98,6 @@ class _FiveWhysScreenState extends ConsumerState<FiveWhysScreen> {
                 origin: TaskOrigin.suggested,
                 note: 'Issu des 5 pourquoi : $problem',
               ));
-        }
       }
       await ref.read(workshopRepositoryProvider).save(WorkshopSession(
         id: session.id,
