@@ -61,9 +61,12 @@ class Dossier extends Equatable {
     required this.deadline,
     required this.sections,
     required this.sourceEntries,
+    this.projectId,
   });
 
   final String id;
+  /// Project owning this application dossier; null for legacy records.
+  final String? projectId;
   final DossierKind kind;
   final String targetName;
   final DateTime deadline;
@@ -72,5 +75,5 @@ class Dossier extends Equatable {
 
   @override
   List<Object?> get props =>
-      [id, kind, targetName, deadline, sections, sourceEntries];
+      [id, projectId, kind, targetName, deadline, sections, sourceEntries];
 }
