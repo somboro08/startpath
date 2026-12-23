@@ -394,23 +394,28 @@ class MemoryContactRepository implements ContactRepository {
   MemoryContactRepository(this._store);
   final MemoryStore _store;
 
+  List<Contact> _list(String id) =>
+      _store.contacts.values.where((value) => value.projectId == id).toList();
+
+  @override
+  Stream<List<Contact>> watchByProject(String id) async* {
+    yield _list(id);
+    yield* _store.changes.where((e) => e.entityType == 'contact').map((_) => _list(id));
+  }
+
   @override
   Stream<List<Contact>> watchAll() async* {
     yield _store.contacts.values.toList();
-    await for (final e in _store.changes) {
-      if (e.entityType == 'contact') {
-        yield _store.contacts.values.toList();
-      }
-    }
+    yield* _store.changes.where((e) => e.entityType == 'contact').map((_) => _store.contacts.values.toList());
   }
 
   @override
   Future<Contact?> get(String id) async => _store.contacts[id];
 
   @override
-  Future<void> save(Contact contact) async {
-    _store.contacts[contact.id] = contact;
-    _store.notify('contact', contact.id);
+  Future<void> save(Contact value) async {
+    _store.contacts[value.id] = value;
+    _store.notify('contact', value.id);
   }
 
   @override
@@ -425,19 +430,22 @@ class MemoryDocumentRepository implements DocumentRepository {
   final MemoryStore _store;
 
   @override
-  Stream<List<Document>> watchAll() async* {
-    yield _store.documents.values.toList();
-    await for (final e in _store.changes) {
-      if (e.entityType == 'document') {
-        yield _store.documents.values.toList();
-      }
-    }
+  Stream<List<Document>> watchByProject(String id) async* {
+    List<Document> list() => _store.documents.values.where((value) => value.projectId == id).toList();
+    yield list();
+    yield* _store.changes.where((e) => e.entityType == 'document').map((_) => list());
   }
 
   @override
-  Future<void> save(Document document) async {
-    _store.documents[document.id] = document;
-    _store.notify('document', document.id);
+  Stream<List<Document>> watchAll() async* {
+    yield _store.documents.values.toList();
+    yield* _store.changes.where((e) => e.entityType == 'document').map((_) => _store.documents.values.toList());
+  }
+
+  @override
+  Future<void> save(Document value) async {
+    _store.documents[value.id] = value;
+    _store.notify('document', value.id);
   }
 }
 
@@ -470,20 +478,25 @@ class MemoryPitchRepository implements PitchRepository {
   final MemoryStore _store;
 
   @override
+  Stream<List<Pitch>> watchByProject(String id) async* {
+    List<Pitch> list() => _store.pitches.values.where((value) => value.projectId == id).toList();
+    yield list();
+    yield* _store.changes.where((e) => e.entityType == 'pitch').map((_) => list());
+  }
+
+  @override
   Stream<List<Pitch>> watchAll() async* {
     yield _store.pitches.values.toList();
-    yield* _store.changes
-        .where((e) => e.entityType == 'pitch')
-        .map((_) => _store.pitches.values.toList());
+    yield* _store.changes.where((e) => e.entityType == 'pitch').map((_) => _store.pitches.values.toList());
   }
 
   @override
   Future<Pitch?> get(String id) async => _store.pitches[id];
 
   @override
-  Future<void> save(Pitch pitch) async {
-    _store.pitches[pitch.id] = pitch;
-    _store.notify('pitch', pitch.id);
+  Future<void> save(Pitch value) async {
+    _store.pitches[value.id] = value;
+    _store.notify('pitch', value.id);
   }
 
   @override
@@ -498,20 +511,25 @@ class MemoryDossierRepository implements DossierRepository {
   final MemoryStore _store;
 
   @override
+  Stream<List<Dossier>> watchByProject(String id) async* {
+    List<Dossier> list() => _store.dossiers.values.where((value) => value.projectId == id).toList();
+    yield list();
+    yield* _store.changes.where((e) => e.entityType == 'dossier').map((_) => list());
+  }
+
+  @override
   Stream<List<Dossier>> watchAll() async* {
     yield _store.dossiers.values.toList();
-    yield* _store.changes
-        .where((e) => e.entityType == 'dossier')
-        .map((_) => _store.dossiers.values.toList());
+    yield* _store.changes.where((e) => e.entityType == 'dossier').map((_) => _store.dossiers.values.toList());
   }
 
   @override
   Future<Dossier?> get(String id) async => _store.dossiers[id];
 
   @override
-  Future<void> save(Dossier dossier) async {
-    _store.dossiers[dossier.id] = dossier;
-    _store.notify('dossier', dossier.id);
+  Future<void> save(Dossier value) async {
+    _store.dossiers[value.id] = value;
+    _store.notify('dossier', value.id);
   }
 
   @override
