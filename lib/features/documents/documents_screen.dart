@@ -52,6 +52,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                       ? 'document'
                       : kindCtrl.text.trim(),
                   stageId: project?.currentStageId,
+                  projectId: project?.id,
                   versions: [
                     DocumentVersion(
                       id: _uuid.v4(),
@@ -114,7 +115,11 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<Document>>(
-      stream: ref.watch(documentRepositoryProvider).watchAll(),
+      stream: ref.watch(projectRepositoryProvider).watchCurrent().asyncExpand(
+        (project) => project == null
+            ? Stream<List<Document>>.value(const [])
+            : ref.watch(documentRepositoryProvider).watchByProject(project.id),
+      ),
       builder: (context, snap) {
         if (snap.hasError) {
           return Center(
