@@ -746,7 +746,7 @@ class _TaskGanttView extends StatelessWidget {
       if (endOf(task).isAfter(last)) last = endOf(task);
     }
     final totalDays = last.difference(first).inDays + 1;
-    final timelineWidth = (totalDays * 22.0).clamp(560.0, 1600.0);
+    final timelineWidth = (totalDays * 22.0).clamp(560.0, 1600.0).toDouble();
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
       child: SingleChildScrollView(
@@ -784,16 +784,16 @@ class _TaskGanttView extends StatelessWidget {
                       width: timelineWidth,
                       height: 36,
                       child: Stack(children: [
-                        Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(color: AppColors.surface2, borderRadius: BorderRadius.circular(6)))),
+                        Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(color: AppColors.ink100, borderRadius: BorderRadius.circular(6)))),
                         if (task.weekStart != null || task.dueDate != null)
                           Positioned(
-                            left: (startOf(task).difference(first).inDays / totalDays * timelineWidth).clamp(0.0, timelineWidth - 8),
-                            width: (((endOf(task).difference(startOf(task)).inDays + 1) / totalDays) * timelineWidth).clamp(8.0, timelineWidth),
+                            left: (startOf(task).difference(first).inDays / totalDays * timelineWidth).clamp(0.0, timelineWidth - 8).toDouble(),
+                            width: (((endOf(task).difference(startOf(task)).inDays + 1) / totalDays) * timelineWidth).clamp(8.0, timelineWidth).toDouble(),
                             top: 9,
                             child: Container(
                               height: 18,
                               decoration: BoxDecoration(
-                                color: task.status == TaskStatus.done ? AppColors.success : (task.status == TaskStatus.blocked ? AppColors.danger : AppColors.primary),
+                                color: task.status == TaskStatus.done ? AppColors.ink800 : (task.status == TaskStatus.blocked ? AppColors.danger600 : AppColors.blue600),
                                 borderRadius: BorderRadius.circular(5),
                               ),
                             ),
