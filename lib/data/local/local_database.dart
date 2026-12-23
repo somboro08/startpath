@@ -115,11 +115,17 @@ class LocalDatabase extends _$LocalDatabase {
   }
 
   Future<void> validateIntegrity() async {
+    // Check both the SQLite file and the exact schema used by repositories.
+    // PRAGMA integrity_check alone can pass when the expected table is absent.
     final rows = await customSelect('PRAGMA integrity_check').get();
     final result = rows.isEmpty ? null : rows.first.data.values.first;
     if (result != 'ok') {
       throw StateError('SQLite integrity check failed: $result');
     }
+    await customSelect(
+      'SELECT entity_type, id, parent_id, payload, updated_at, sync_state, deleted_at '
+      'FROM local_records LIMIT 0',
+    ).get();
   }
 
   Future<void> checkpoint() async {
