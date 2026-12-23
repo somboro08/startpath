@@ -69,6 +69,7 @@ class Initiative extends Equatable {
     int? priorityScore,
     int? strategicFitScore,
     int? effortScore,
+    bool clearActualValue = false,
   }) {
     return Initiative(
       id: id ?? this.id,
@@ -85,7 +86,7 @@ class Initiative extends Equatable {
       summary: summary ?? this.summary,
       objective: objective ?? this.objective,
       targetValue: targetValue ?? this.targetValue,
-      actualValue: actualValue ?? this.actualValue,
+      actualValue: clearActualValue ? null : (actualValue ?? this.actualValue),
       metricUnit: metricUnit ?? this.metricUnit,
       priorityScore: priorityScore ?? this.priorityScore,
       strategicFitScore: strategicFitScore ?? this.strategicFitScore,
