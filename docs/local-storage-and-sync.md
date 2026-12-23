@@ -5,8 +5,10 @@
 SQLite via Drift est la source de vérité locale. Le fichier `startpath.sqlite`
 est conservé dans le répertoire Application Support du système. Les écrans
 utilisent les contrats de `repository_interfaces.dart`; les adaptateurs
-`Drift*Repository` assurent la persistance. Les repositories mémoire restent
-réservés aux tests et aux scénarios sans base initialisée.
+`Drift*Repository` assurent la persistance. Les repositories mémoire restent réservés aux tests et aux scénarios sans tentative
+SQLite échouée. Si l'ouverture ou la validation de SQLite échoue, les écritures
+mémoire sont bloquées : l'application affiche une erreur récupérable au lieu de
+présenter un faux catalogue vide ou de confirmer une sauvegarde volatile.
 
 La table `local_records` contient les agrégats JSON et les métadonnées de
 persistance : `entity_type`, `id`, `parent_id`, `payload`, `updated_at`,
@@ -55,8 +57,13 @@ la barre d'état. Il n'invente jamais de succès réseau.
 
 ## Intégrité et récupération
 
-- L'ouverture valide la connexion SQLite puis exécute `PRAGMA integrity_check`
-  avant de publier la base aux repositories.
+- L'ouverture valide la connexion SQLite, exécute `PRAGMA integrity_check` et
+  vérifie les colonnes de `local_records` avant de publier la base aux repositories.
+- Le catalogue projet relit tous les projets, privilégie le marqueur `current`
+  et conserve un repli déterministe sur le projet le plus récent pour les données
+  historiques sans marqueur actif.
+- L'écran d'accueil du catalogue distingue chargement, catalogue vide et erreur
+  SQL ; il affiche des placeholders pendant la lecture et permet de réessayer.
 - Une erreur d'intégrité interrompt l'initialisation au lieu d'effacer ou de
   recréer silencieusement les données.
 - SQLite utilise WAL, `synchronous=NORMAL` et les clés étrangères.
