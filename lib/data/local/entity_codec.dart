@@ -42,7 +42,7 @@ Map<String, dynamic> encodeEntity(Object value) {
   if (value is Need) {
     return {'id': value.id, 'parentType': value.parentType.name, 'parentId': value.parentId,
       'category': value.category.name, 'label': value.label, 'status': value.status.name,
-      'ownerId': value.ownerId, 'howToObtain': value.howToObtain, 'dueDate': _iso(value.dueDate)};
+      'ownerId': value.ownerId, 'howToObtain': value.howToObtain, 'dueDate': _iso(value.dueDate), 'dependsOnTaskIds': value.dependsOnTaskIds};
   }
   if (value is Task) {
     return {'id': value.id, 'stageId': value.stageId, 'initiativeId': value.initiativeId,
@@ -70,7 +70,10 @@ Map<String, dynamic> encodeEntity(Object value) {
       'title': value.title, 'date': _iso(value.date), 'why': value.why, 'how': value.how,
       'expectedBenefit': value.expectedBenefit, 'status': value.status.name,
       'outcomeBenefit': value.outcomeBenefit, 'progressImpact': value.progressImpact,
-      'summary': value.summary};
+      'summary': value.summary, 'objective': value.objective,
+      'targetValue': value.targetValue, 'actualValue': value.actualValue,
+      'metricUnit': value.metricUnit, 'priorityScore': value.priorityScore,
+      'strategicFitScore': value.strategicFitScore, 'effortScore': value.effortScore};
   }
   if (value is Contact) {
     return {'id': value.id, 'projectId': value.projectId, 'name': value.name, 'organization': value.organization,
@@ -141,7 +144,8 @@ Object decodeEntity(String type, String payload) {
         label: j['label'] as String,
         status: _enum(NeedStatus.values, j['status'], NeedStatus.missing),
         ownerId: j['ownerId'] as String?, howToObtain: j['howToObtain'] as String?,
-        dueDate: _date(j['dueDate']));
+        dueDate: _date(j['dueDate']),
+        dependsOnTaskIds: _strings(j['dependsOnTaskIds']));
     case 'task':
       return Task(id: j['id'] as String, stageId: j['stageId'] as String,
         initiativeId: j['initiativeId'] as String?, assigneeId: j['assigneeId'] as String?,
@@ -174,7 +178,13 @@ Object decodeEntity(String type, String payload) {
         how: j['how'] as String?, expectedBenefit: j['expectedBenefit'] as String?,
         status: _enum(InitiativeStatus.values, j['status'], InitiativeStatus.preparation),
         outcomeBenefit: j['outcomeBenefit'] as String?, progressImpact: j['progressImpact'] as String?,
-        summary: j['summary'] as String?);
+        summary: j['summary'] as String?, objective: j['objective'] as String?,
+        targetValue: (j['targetValue'] as num?)?.toDouble(),
+        actualValue: (j['actualValue'] as num?)?.toDouble(),
+        metricUnit: j['metricUnit'] as String?,
+        priorityScore: j['priorityScore'] as int? ?? 3,
+        strategicFitScore: j['strategicFitScore'] as int? ?? 3,
+        effortScore: j['effortScore'] as int? ?? 3);
     case 'contact':
       return Contact(id: j['id'] as String, projectId: j['projectId'] as String?, name: j['name'] as String,
         organization: j['organization'] as String?, roleTitle: j['roleTitle'] as String?,
