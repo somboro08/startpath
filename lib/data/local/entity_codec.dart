@@ -104,7 +104,7 @@ Map<String, dynamic> encodeEntity(Object value) {
   if (value is Transaction) {
     return {'id': value.id, 'kind': value.kind.name, 'amountMinor': value.amountMinor,
       'currency': value.currency, 'stageId': value.stageId, 'memberId': value.memberId,
-      'note': value.note, 'occurredAt': _iso(value.occurredAt)};
+      'projectId': value.projectId, 'note': value.note, 'occurredAt': _iso(value.occurredAt)};
   }
   if (value is UiState) return value.toJson();
   throw ArgumentError('Unsupported local entity: ${value.runtimeType}');
@@ -221,7 +221,7 @@ Object decodeEntity(String type, String payload) {
         kind: _enum(TransactionKind.values, j['kind'], TransactionKind.expense),
         amountMinor: j['amountMinor'] as int, currency: j['currency'] as String,
         stageId: j['stageId'] as String?, memberId: j['memberId'] as String?,
-        note: j['note'] as String?, occurredAt: _date(j['occurredAt'])!);
+        projectId: j['projectId'] as String?, note: j['note'] as String?, occurredAt: _date(j['occurredAt'])!);
     case 'ui_state':
       return UiState.fromJson(j);
     default:
