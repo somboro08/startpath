@@ -611,6 +611,7 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
         final tasks = snap.data;
         if (tasks == null) return const Padding(padding: EdgeInsets.all(24), child: AppSkeletonText(lines: 3));
         final orderedTasks = [...tasks]..sort((a, b) {
+          if (!_calendarView) return a.title.compareTo(b.title);
           if (a.dueDate == null && b.dueDate == null) return a.title.compareTo(b.title);
           if (a.dueDate == null) return 1;
           if (b.dueDate == null) return -1;
@@ -624,7 +625,7 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
               child: Row(children: [
                 Text('Tâches de l’étape', style: AppText.heading),
                 const Spacer(),
-                TextButton.icon(onPressed: () => setState(() => _calendarView = !_calendarView), icon: Icon(_calendarView ? Icons.list_alt : Icons.calendar_month_outlined), label: Text(_calendarView ? 'Liste' : 'Calendrier')),
+                TextButton.icon(onPressed: () => setState(() => _calendarView = !_calendarView), icon: Icon(_calendarView ? Icons.list_alt : Icons.calendar_month_outlined), label: Text(_calendarView ? 'Liste' : 'Agenda')),
                 AppButton(label: 'Nouvelle tâche', variant: AppButtonVariant.dark, icon: AppIcons.add, onPressed: () => _edit(null)),
               ]),
             ),
