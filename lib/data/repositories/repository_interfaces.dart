@@ -81,6 +81,7 @@ abstract class InitiativeRepository {
 }
 
 abstract class ContactRepository {
+  Stream<List<Contact>> watchByProject(String projectId);
   Stream<List<Contact>> watchAll();
   Future<Contact?> get(String id);
   Future<void> save(Contact contact);
@@ -88,6 +89,7 @@ abstract class ContactRepository {
 }
 
 abstract class DocumentRepository {
+  Stream<List<Document>> watchByProject(String projectId);
   Stream<List<Document>> watchAll();
   Future<void> save(Document document);
 }
@@ -98,6 +100,7 @@ abstract class BmcRepository {
 }
 
 abstract class PitchRepository {
+  Stream<List<Pitch>> watchByProject(String projectId);
   Stream<List<Pitch>> watchAll();
   Future<Pitch?> get(String id);
   Future<void> save(Pitch pitch);
@@ -105,6 +108,7 @@ abstract class PitchRepository {
 }
 
 abstract class DossierRepository {
+  Stream<List<Dossier>> watchByProject(String projectId);
   Stream<List<Dossier>> watchAll();
   Future<Dossier?> get(String id);
   Future<void> save(Dossier dossier);
