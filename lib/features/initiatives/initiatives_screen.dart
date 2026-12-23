@@ -216,6 +216,7 @@ class _InitiativesScreenState extends ConsumerState<InitiativesScreen> {
                         progressImpact: impactCtrl.text.trim(),
                         summary: summaryCtrl.text.trim(),
                         actualValue: actual,
+                        clearActualValue: actual == null,
                       ),
                     );
                 await ref.read(journalRepositoryProvider).add(JournalEntry(
