@@ -126,3 +126,9 @@ enum WindowType {
   assistant,
   settings,
 }
+
+/// Types de sessions d'atelier conservées dans le projet.
+enum WorkshopKind { fiveWhys, designThinking }
+
+/// Connaissances durables capitalisées dans la mémoire du projet.
+enum ProjectMemoryKind { decision, learning, insight }
