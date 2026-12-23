@@ -27,6 +27,7 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen> {
   int _tabIndex = 0;
   String? _error;
   bool _busy = false;
+  bool _calendarView = false;
 
   Future<void> _toggleNeed(Need need) async {
     final result = await Result.guard(() async {
@@ -410,8 +411,10 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
     final project = await ref.read(projectRepositoryProvider).getCurrent();
     if (!mounted || project == null) return;
     final members = await ref.read(memberRepositoryProvider).listByProject(project.id);
+    final dependencyCandidates = await ref.read(taskRepositoryProvider).listByStage(widget.stageId);
     if (!mounted) return;
     String? assignee = task?.assigneeId;
+    final dependencies = <String>{...?task?.dependsOnTaskIds}..remove(task?.id);
     TaskPriority priority = task?.priority ?? TaskPriority.normal;
     DateTime? dueDate = task?.dueDate;
     final result = await showDialog<Result<void>>(
@@ -433,14 +436,16 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
                   ? Task(id: _uuid.v4(), stageId: widget.stageId, title: name,
                       note: note.text.trim().isEmpty ? null : note.text.trim(),
                       assigneeId: assignee, status: TaskStatus.todo, origin: TaskOrigin.created,
-                      estimateMinutes: minutes, priority: priority, dueDate: dueDate)
+                      estimateMinutes: minutes, priority: priority, dueDate: dueDate,
+                      dependsOnTaskIds: dependencies.toList())
                   : task.copyWith(title: name, note: note.text.trim(),
                       clearNote: note.text.trim().isEmpty, assigneeId: assignee,
                       clearAssignee: assignee == null, estimateMinutes: minutes,
                       clearEstimate: minutes == null, priority: priority,
                       dueDate: dueDate, clearDueDate: dueDate == null,
                       blockedReason: blocked.text.trim(),
-                      clearBlockedReason: blocked.text.trim().isEmpty);
+                      clearBlockedReason: blocked.text.trim().isEmpty,
+                      dependsOnTaskIds: dependencies.toList());
                 await ref.read(taskRepositoryProvider).save(saved);
                 await _log(saved, task == null ? 'Tâche créée' : 'Tâche modifiée', saved.title);
               }, fallback: 'Enregistrement de la tâche impossible.');
@@ -484,6 +489,22 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
                   onPressed: () => local(() => dueDate = null),
                   child: const Text('Retirer l’échéance'),
                 ),
+                if (dependencyCandidates.where((candidate) => candidate.id != task?.id).isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Align(alignment: Alignment.centerLeft, child: Text('Dépendances', style: AppText.uiStrong)),
+                  Text('Cette tâche ne pourra démarrer qu’après la réalisation des tâches sélectionnées.', style: AppText.caption),
+                  for (final candidate in dependencyCandidates.where((candidate) => candidate.id != task?.id))
+                    CheckboxListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: dependencies.contains(candidate.id),
+                      title: Text(candidate.title, style: AppText.ui),
+                      subtitle: Text(candidate.status == TaskStatus.done ? 'Terminée' : 'Prérequis non terminé', style: AppText.caption),
+                      onChanged: (checked) => local(() {
+                        if (checked == true) { dependencies.add(candidate.id); } else { dependencies.remove(candidate.id); }
+                      }),
+                    ),
+                ],
                 if (task?.status == TaskStatus.blocked) ...[
                   const SizedBox(height: 12),
                   AppTextArea(controller: blocked, label: 'Raison du blocage', hint: 'Décrivez ce qui bloque', minLines: 2, maxLines: 3),
@@ -503,6 +524,11 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
     }
   }
 
+  bool _isOverdue(DateTime date) {
+    final today = DateTime.now();
+    return date.isBefore(DateTime(today.year, today.month, today.day));
+  }
+
   String _status(TaskStatus s) => switch (s) {
     TaskStatus.todo => 'À faire',
     TaskStatus.inProgress => 'En cours',
@@ -511,6 +537,14 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
   };
 
   Future<void> _setStatus(Task task, TaskStatus status) async {
+    if (status == TaskStatus.inProgress || status == TaskStatus.done) {
+      final all = await ref.read(taskRepositoryProvider).listAll();
+      final pending = all.where((item) => task.dependsOnTaskIds.contains(item.id) && item.status != TaskStatus.done).toList();
+      if (pending.isNotEmpty) {
+        if (mounted) AppToast.show(context, message: 'Prérequis à terminer : ${pending.map((item) => item.title).join(', ')}');
+        return;
+      }
+    }
     String? reason;
     if (status == TaskStatus.blocked) {
       final input = TextEditingController(text: task.blockedReason ?? '');
@@ -576,6 +610,12 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
         if (snap.hasError) return const Center(child: InlineBanner(isError: true, message: 'Tâches indisponibles.'));
         final tasks = snap.data;
         if (tasks == null) return const Padding(padding: EdgeInsets.all(24), child: AppSkeletonText(lines: 3));
+        final orderedTasks = [...tasks]..sort((a, b) {
+          if (a.dueDate == null && b.dueDate == null) return a.title.compareTo(b.title);
+          if (a.dueDate == null) return 1;
+          if (b.dueDate == null) return -1;
+          return a.dueDate!.compareTo(b.dueDate!);
+        });
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -584,6 +624,7 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
               child: Row(children: [
                 Text('Tâches de l’étape', style: AppText.heading),
                 const Spacer(),
+                TextButton.icon(onPressed: () => setState(() => _calendarView = !_calendarView), icon: Icon(_calendarView ? Icons.list_alt : Icons.calendar_month_outlined), label: Text(_calendarView ? 'Liste' : 'Calendrier')),
                 AppButton(label: 'Nouvelle tâche', variant: AppButtonVariant.dark, icon: AppIcons.add, onPressed: () => _edit(null)),
               ]),
             ),
@@ -592,9 +633,9 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
                 ? EmptyState(title: 'Aucune tâche', message: 'Créez les premières actions de cette étape.', actionLabel: 'Nouvelle tâche', onAction: () => _edit(null))
                 : ListView.builder(
                     padding: const EdgeInsets.symmetric(horizontal: 24),
-                    itemCount: tasks.length,
+                    itemCount: orderedTasks.length,
                     itemBuilder: (context, i) {
-                      final task = tasks[i];
+                      final task = orderedTasks[i];
                       final details = <String>[
                         if (task.isSuggested) 'Proposée',
                         if (task.estimateMinutes != null) '${task.estimateMinutes} min',
@@ -604,7 +645,8 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
                           TaskPriority.high => 'Priorité haute',
                           TaskPriority.urgent => 'Urgente',
                         },
-                        if (task.dueDate != null) 'Échéance ${task.dueDate!.day}/${task.dueDate!.month}/${task.dueDate!.year}',
+                        if (task.dueDate != null) '${_isOverdue(task.dueDate!) ? 'En retard · ' : 'Échéance '}${task.dueDate!.day}/${task.dueDate!.month}/${task.dueDate!.year}',
+                        if (task.dependsOnTaskIds.isNotEmpty) '${task.dependsOnTaskIds.length} prérequis',
                       ];
                       return ListTile(
                         dense: true,
