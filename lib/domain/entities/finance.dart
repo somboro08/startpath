@@ -11,6 +11,7 @@ class Transaction extends Equatable {
     required this.occurredAt,
     this.stageId,
     this.memberId,
+    this.projectId,
     this.note,
   });
 
@@ -21,12 +22,15 @@ class Transaction extends Equatable {
   final String currency;
   final String? stageId;
   final String? memberId;
+  /// Owning project. Null is reserved for legacy records that cannot be
+  /// safely attributed during migration.
+  final String? projectId;
   final String? note;
   final DateTime occurredAt;
 
   @override
   List<Object?> get props =>
-      [id, kind, amountMinor, currency, stageId, memberId, note, occurredAt];
+      [id, kind, amountMinor, currency, stageId, memberId, projectId, note, occurredAt];
 }
 
 class Pact extends Equatable {
