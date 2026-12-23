@@ -295,8 +295,12 @@ class DriftDocumentRepository extends DriftRepositoryBase
   @override
   Stream<List<Document>> watchAll() => watchRecordsOf<Document>('document');
   @override
+  Future<Document?> get(String id) => super.readRecord<Document>('document', id);
+  @override
   Future<void> save(Document value) =>
       saveRecord('document', value.id, value, parentId: value.projectId);
+  @override
+  Future<void> delete(String id) => deleteRecord('document', id);
 }
 
 class DriftBmcRepository extends DriftRepositoryBase implements BmcRepository {
