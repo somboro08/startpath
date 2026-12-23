@@ -43,6 +43,26 @@ void main() {
     expect(await repository.watchAll().first, containsAll([first, second, legacy]));
   });
 
+  test('memory journal repository isolates entries by project', () async {
+    final store = MemoryStore();
+    addTearDown(store.dispose);
+    final repository = MemoryJournalRepository(store);
+    final now = DateTime.utc(2026, 12, 22);
+    final first = JournalEntry(
+      id: 'journal-a', projectId: 'a', kind: JournalKind.decision,
+      title: 'A', summary: '', occurredAt: now,
+    );
+    final second = JournalEntry(
+      id: 'journal-b', projectId: 'b', kind: JournalKind.decision,
+      title: 'B', summary: '', occurredAt: now,
+    );
+    await repository.add(first);
+    await repository.add(second);
+
+    expect(await repository.watchByProject('a').first, [first]);
+    expect(await repository.watchByProject('b').first, [second]);
+  });
+
   test('memory repositories isolate contacts, documents, pitches and dossiers', () async {
     final store = MemoryStore();
     addTearDown(store.dispose);
