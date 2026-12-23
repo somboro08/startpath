@@ -32,7 +32,7 @@ void main() {
       ('proof', Proof(id: 'pr', taskId: 't', kind: ProofKind.link,
         content: 'https://example.test', createdAt: now)),
       ('journal', JournalEntry(id: 'j', kind: JournalKind.decision, title: 'Choix',
-        summary: 'Résumé', linkedEntityType: 'task', linkedEntityId: 't', occurredAt: now)),
+        summary: 'Résumé', projectId: 'p', linkedEntityType: 'task', linkedEntityId: 't', occurredAt: now)),
       ('initiative', Initiative(id: 'i', stageId: 's', kind: InitiativeKind.organize,
         title: 'Atelier', status: InitiativeStatus.ready, date: now,
         why: 'Pourquoi', how: 'Comment', expectedBenefit: 'Impact',
