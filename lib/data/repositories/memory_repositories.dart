@@ -526,6 +526,16 @@ class MemoryTransactionRepository implements TransactionRepository {
   final MemoryStore _store;
 
   @override
+  Stream<List<Transaction>> watchByProject(String projectId) async* {
+    yield _sorted().where((tx) => tx.projectId == projectId).toList();
+    yield* _store.changes
+        .where((e) => e.entityType == 'transaction')
+        .map((_) => _sorted()
+            .where((tx) => tx.projectId == projectId)
+            .toList());
+  }
+
+  @override
   Stream<List<Transaction>> watchAll() async* {
     yield _sorted();
     yield* _store.changes
