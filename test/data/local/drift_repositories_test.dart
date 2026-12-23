@@ -38,6 +38,37 @@ void main() {
     expect(await restartedRepository.watchCurrent().first, project);
   });
 
+  test('project catalog remains visible when no current marker exists', () async {
+    final repository = DriftProjectRepository(database);
+    final older = Project(
+      id: 'project-older',
+      name: 'Ancien projet',
+      problem: '',
+      targetAudience: '',
+      currentStageId: 'stage-older',
+      createdAt: DateTime.utc(2026, 12, 1),
+    );
+    final newer = Project(
+      id: 'project-newer',
+      name: 'Projet récent',
+      problem: '',
+      targetAudience: '',
+      currentStageId: 'stage-newer',
+      createdAt: DateTime.utc(2026, 12, 20),
+    );
+
+    await repository.save(older, makeCurrent: false);
+    await repository.save(newer, makeCurrent: false);
+
+    expect((await repository.watchAll().first).map((p) => p.id),
+        ['project-newer', 'project-older']);
+    expect(await repository.watchCurrent().first, newer);
+
+    await repository.setCurrent(older.id);
+    expect(await repository.watchCurrent().first, older);
+    expect((await repository.watchAll().first).length, 2);
+  });
+
   test('typed repositories preserve enums, dates and nested values', () async {
     final members = DriftMemberRepository(database);
     final member = Member(
