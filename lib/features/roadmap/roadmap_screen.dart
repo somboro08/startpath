@@ -389,6 +389,9 @@ class _TasksTab extends ConsumerStatefulWidget {
 
 class _TasksTabState extends ConsumerState<_TasksTab> {
   static const _uuid = Uuid();
+  bool _calendarView = false;
+  bool _ganttView = false;
+  DateTime _selectedCalendarDate = DateTime.now();
 
   Future<void> _log(Task task, String title, String summary) async {
     await ref.read(journalRepositoryProvider).add(JournalEntry(
@@ -410,10 +413,13 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
     final project = await ref.read(projectRepositoryProvider).getCurrent();
     if (!mounted || project == null) return;
     final members = await ref.read(memberRepositoryProvider).listByProject(project.id);
+    final dependencyCandidates = await ref.read(taskRepositoryProvider).listByStage(widget.stageId);
     if (!mounted) return;
     String? assignee = task?.assigneeId;
+    final dependencies = <String>{...?task?.dependsOnTaskIds}..remove(task?.id);
     TaskPriority priority = task?.priority ?? TaskPriority.normal;
     DateTime? dueDate = task?.dueDate;
+    DateTime? weekStart = task?.weekStart;
     final result = await showDialog<Result<void>>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -429,18 +435,28 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
                 return const Failure('La durée doit être un nombre positif.');
               }
               return Result.guard(() async {
+                final taskId = task?.id ?? _uuid.v4();
+                if (wouldCreateTaskDependencyCycle(
+                  tasks: dependencyCandidates,
+                  taskId: taskId,
+                  dependsOnTaskIds: dependencies.toList(),
+                )) {
+                  throw const FormatException('Cette dépendance créerait une boucle.');
+                }
                 final saved = task == null
-                  ? Task(id: _uuid.v4(), stageId: widget.stageId, title: name,
+                  ? Task(id: taskId, stageId: widget.stageId, title: name,
                       note: note.text.trim().isEmpty ? null : note.text.trim(),
                       assigneeId: assignee, status: TaskStatus.todo, origin: TaskOrigin.created,
-                      estimateMinutes: minutes, priority: priority, dueDate: dueDate)
+                      estimateMinutes: minutes, priority: priority, dueDate: dueDate, weekStart: weekStart,
+                      dependsOnTaskIds: dependencies.toList())
                   : task.copyWith(title: name, note: note.text.trim(),
                       clearNote: note.text.trim().isEmpty, assigneeId: assignee,
                       clearAssignee: assignee == null, estimateMinutes: minutes,
                       clearEstimate: minutes == null, priority: priority,
                       dueDate: dueDate, clearDueDate: dueDate == null,
                       blockedReason: blocked.text.trim(),
-                      clearBlockedReason: blocked.text.trim().isEmpty);
+                      clearBlockedReason: blocked.text.trim().isEmpty,
+                      dependsOnTaskIds: dependencies.toList());
                 await ref.read(taskRepositoryProvider).save(saved);
                 await _log(saved, task == null ? 'Tâche créée' : 'Tâche modifiée', saved.title);
               }, fallback: 'Enregistrement de la tâche impossible.');
@@ -473,6 +489,18 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
                 ),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
+                  icon: const Icon(Icons.play_circle_outline, size: 16),
+                  label: Text(weekStart == null ? 'Définir le début planifié' : 'Début : ${weekStart!.day}/${weekStart!.month}/${weekStart!.year}'),
+                  onPressed: () async {
+                    final picked = await showDatePicker(context: ctx, initialDate: weekStart ?? DateTime.now(), firstDate: DateTime(2020), lastDate: DateTime(2100));
+                    if (picked != null) local(() => weekStart = picked);
+                  },
+                ),
+                if (weekStart != null) TextButton(
+                  onPressed: () => local(() => weekStart = null),
+                  child: const Text('Retirer la date de début'),
+                ),
+                OutlinedButton.icon(
                   icon: const Icon(Icons.calendar_today_outlined, size: 16),
                   label: Text(dueDate == null ? 'Ajouter une échéance' : 'Échéance : ${dueDate!.day}/${dueDate!.month}/${dueDate!.year}'),
                   onPressed: () async {
@@ -484,6 +512,22 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
                   onPressed: () => local(() => dueDate = null),
                   child: const Text('Retirer l’échéance'),
                 ),
+                if (dependencyCandidates.where((candidate) => candidate.id != task?.id).isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Align(alignment: Alignment.centerLeft, child: Text('Dépendances', style: AppText.uiStrong)),
+                  Text('Cette tâche ne pourra démarrer qu’après la réalisation des tâches sélectionnées.', style: AppText.caption),
+                  for (final candidate in dependencyCandidates.where((candidate) => candidate.id != task?.id))
+                    CheckboxListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: dependencies.contains(candidate.id),
+                      title: Text(candidate.title, style: AppText.ui),
+                      subtitle: Text(candidate.status == TaskStatus.done ? 'Terminée' : 'Prérequis non terminé', style: AppText.caption),
+                      onChanged: (checked) => local(() {
+                        if (checked == true) { dependencies.add(candidate.id); } else { dependencies.remove(candidate.id); }
+                      }),
+                    ),
+                ],
                 if (task?.status == TaskStatus.blocked) ...[
                   const SizedBox(height: 12),
                   AppTextArea(controller: blocked, label: 'Raison du blocage', hint: 'Décrivez ce qui bloque', minLines: 2, maxLines: 3),
@@ -503,6 +547,11 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
     }
   }
 
+  bool _isOverdue(DateTime date) {
+    final today = DateTime.now();
+    return date.isBefore(DateTime(today.year, today.month, today.day));
+  }
+
   String _status(TaskStatus s) => switch (s) {
     TaskStatus.todo => 'À faire',
     TaskStatus.inProgress => 'En cours',
@@ -511,6 +560,14 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
   };
 
   Future<void> _setStatus(Task task, TaskStatus status) async {
+    if (status == TaskStatus.inProgress || status == TaskStatus.done) {
+      final all = await ref.read(taskRepositoryProvider).listAll();
+      final pending = all.where((item) => task.dependsOnTaskIds.contains(item.id) && item.status != TaskStatus.done).toList();
+      if (pending.isNotEmpty) {
+        if (mounted) AppToast.show(context, message: 'Prérequis à terminer : ${pending.map((item) => item.title).join(', ')}');
+        return;
+      }
+    }
     String? reason;
     if (status == TaskStatus.blocked) {
       final input = TextEditingController(text: task.blockedReason ?? '');
@@ -576,6 +633,19 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
         if (snap.hasError) return const Center(child: InlineBanner(isError: true, message: 'Tâches indisponibles.'));
         final tasks = snap.data;
         if (tasks == null) return const Padding(padding: EdgeInsets.all(24), child: AppSkeletonText(lines: 3));
+        final orderedTasks = [...tasks]..sort((a, b) {
+          if (!_calendarView && !_ganttView) return a.title.compareTo(b.title);
+          if (a.dueDate == null && b.dueDate == null) return a.title.compareTo(b.title);
+          if (a.dueDate == null) return 1;
+          if (b.dueDate == null) return -1;
+          return a.dueDate!.compareTo(b.dueDate!);
+        });
+        final visibleTasks = _calendarView
+            ? orderedTasks.where((task) => task.dueDate != null &&
+                task.dueDate!.year == _selectedCalendarDate.year &&
+                task.dueDate!.month == _selectedCalendarDate.month &&
+                task.dueDate!.day == _selectedCalendarDate.day).toList()
+            : orderedTasks;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -584,17 +654,29 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
               child: Row(children: [
                 Text('Tâches de l’étape', style: AppText.heading),
                 const Spacer(),
+                PopupMenuButton<String>(tooltip: 'Vue des tâches', initialValue: _ganttView ? 'gantt' : (_calendarView ? 'agenda' : 'list'), onSelected: (value) => setState(() { _calendarView = value == 'agenda'; _ganttView = value == 'gantt'; }), itemBuilder: (context) => const [PopupMenuItem(value: 'list', child: Text('Liste')), PopupMenuItem(value: 'agenda', child: Text('Agenda')), PopupMenuItem(value: 'gantt', child: Text('Gantt'))], child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(_ganttView ? Icons.view_timeline_outlined : (_calendarView ? Icons.calendar_month_outlined : Icons.list_alt)), const SizedBox(width: 6), Text(_ganttView ? 'Gantt' : (_calendarView ? 'Agenda' : 'Liste'))]))),
                 AppButton(label: 'Nouvelle tâche', variant: AppButtonVariant.dark, icon: AppIcons.add, onPressed: () => _edit(null)),
               ]),
             ),
+            if (_calendarView)
+              CalendarDatePicker(
+                initialDate: _selectedCalendarDate,
+                firstDate: DateTime(2020),
+                lastDate: DateTime(2100),
+                onDateChanged: (date) => setState(() => _selectedCalendarDate = date),
+              ),
             Expanded(
-              child: tasks.isEmpty
+              child: _ganttView && tasks.isNotEmpty
+                  ? _TaskGanttView(tasks: orderedTasks)
+                  : tasks.isEmpty
                 ? EmptyState(title: 'Aucune tâche', message: 'Créez les premières actions de cette étape.', actionLabel: 'Nouvelle tâche', onAction: () => _edit(null))
+                : _calendarView && visibleTasks.isEmpty
+                    ? const EmptyState(title: 'Aucune échéance ce jour', message: 'Aucune tâche n’est prévue à cette date. Choisissez un autre jour ou ajoutez une échéance.')
                 : ListView.builder(
                     padding: const EdgeInsets.symmetric(horizontal: 24),
-                    itemCount: tasks.length,
+                    itemCount: visibleTasks.length,
                     itemBuilder: (context, i) {
-                      final task = tasks[i];
+                      final task = visibleTasks[i];
                       final details = <String>[
                         if (task.isSuggested) 'Proposée',
                         if (task.estimateMinutes != null) '${task.estimateMinutes} min',
@@ -604,7 +686,8 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
                           TaskPriority.high => 'Priorité haute',
                           TaskPriority.urgent => 'Urgente',
                         },
-                        if (task.dueDate != null) 'Échéance ${task.dueDate!.day}/${task.dueDate!.month}/${task.dueDate!.year}',
+                        if (task.dueDate != null) '${_isOverdue(task.dueDate!) ? 'En retard · ' : 'Échéance '}${task.dueDate!.day}/${task.dueDate!.month}/${task.dueDate!.year}',
+                        if (task.dependsOnTaskIds.isNotEmpty) '${task.dependsOnTaskIds.length} prérequis',
                       ];
                       return ListTile(
                         dense: true,
@@ -644,6 +727,98 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
           ],
         );
       },
+    );
+  }
+}
+
+
+class _TaskGanttView extends StatelessWidget {
+  const _TaskGanttView({required this.tasks});
+
+  final List<Task> tasks;
+
+  @override
+  Widget build(BuildContext context) {
+    final dated = tasks.where((task) => task.weekStart != null || task.dueDate != null).toList();
+    if (dated.isEmpty) {
+      return const EmptyState(
+        title: 'Aucune date planifiée',
+        message: 'Ajoutez une semaine de début ou une échéance aux tâches pour construire le diagramme de Gantt.',
+      );
+    }
+    DateTime startOf(Task task) => DateUtils.dateOnly(task.weekStart ?? task.dueDate!);
+    DateTime endOf(Task task) {
+      final end = DateUtils.dateOnly(task.dueDate ?? (task.weekStart ?? DateTime.now()).add(const Duration(days: 6)));
+      final start = startOf(task);
+      return end.isBefore(start) ? start : end;
+    }
+    var first = startOf(dated.first);
+    var last = endOf(dated.first);
+    for (final task in dated.skip(1)) {
+      if (startOf(task).isBefore(first)) first = startOf(task);
+      if (endOf(task).isAfter(last)) last = endOf(task);
+    }
+    final totalDays = last.difference(first).inDays + 1;
+    final timelineWidth = (totalDays * 22.0).clamp(560.0, 1600.0).toDouble();
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: SizedBox(
+          width: 190 + timelineWidth,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                SizedBox(width: 190, child: Text('Tâche', style: AppText.caption)),
+                SizedBox(
+                  width: timelineWidth,
+                  height: 34,
+                  child: Stack(children: [
+                    for (var day = 0; day < totalDays; day += 7)
+                      Positioned(
+                        left: day / totalDays * timelineWidth,
+                        top: 0,
+                        child: Text(
+                          first.add(Duration(days: day)).day.toString() + '/' + first.add(Duration(days: day)).month.toString(),
+                          style: AppText.caption.copyWith(color: AppColors.ink500),
+                        ),
+                      ),
+                  ]),
+                ),
+              ]),
+              const Divider(height: 1),
+              for (final task in tasks)
+                SizedBox(
+                  height: 52,
+                  child: Row(children: [
+                    SizedBox(width: 190, child: Text(task.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.ui)),
+                    SizedBox(
+                      width: timelineWidth,
+                      height: 36,
+                      child: Stack(children: [
+                        Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(color: AppColors.ink100, borderRadius: BorderRadius.circular(6)))),
+                        if (task.weekStart != null || task.dueDate != null)
+                          Positioned(
+                            left: (startOf(task).difference(first).inDays / totalDays * timelineWidth).clamp(0.0, timelineWidth - 8).toDouble(),
+                            width: (((endOf(task).difference(startOf(task)).inDays + 1) / totalDays) * timelineWidth).clamp(8.0, timelineWidth).toDouble(),
+                            top: 9,
+                            child: Container(
+                              height: 18,
+                              decoration: BoxDecoration(
+                                color: task.status == TaskStatus.done ? AppColors.ink800 : (task.status == TaskStatus.blocked ? AppColors.danger600 : AppColors.blue600),
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                            ),
+                          ),
+                      ]),
+                    ),
+                  ]),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

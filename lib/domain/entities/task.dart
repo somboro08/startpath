@@ -17,6 +17,7 @@ class Task extends Equatable {
     this.blockedReason,
     this.priority = TaskPriority.normal,
     this.dueDate,
+    this.dependsOnTaskIds = const [],
   });
 
   final String id;
@@ -32,6 +33,8 @@ class Task extends Equatable {
   final String? blockedReason;
   final TaskPriority priority;
   final DateTime? dueDate;
+  /// Tasks that must be completed before this task can start.
+  final List<String> dependsOnTaskIds;
 
   bool get isDone => status == TaskStatus.done;
   bool get isBlocked => status == TaskStatus.blocked;
@@ -54,8 +57,10 @@ class Task extends Equatable {
     TaskPriority? priority,
     DateTime? dueDate,
     bool clearDueDate = false,
+    bool clearWeekStart = false,
     bool clearNote = false,
     bool clearEstimate = false,
+    List<String>? dependsOnTaskIds,
   }) {
     return Task(
       id: id ?? this.id,
@@ -67,11 +72,12 @@ class Task extends Equatable {
       status: status ?? this.status,
       origin: origin ?? this.origin,
       estimateMinutes: clearEstimate ? null : (estimateMinutes ?? this.estimateMinutes),
-      weekStart: weekStart ?? this.weekStart,
+      weekStart: clearWeekStart ? null : (weekStart ?? this.weekStart),
       blockedReason:
           clearBlockedReason ? null : (blockedReason ?? this.blockedReason),
       priority: priority ?? this.priority,
       dueDate: clearDueDate ? null : (dueDate ?? this.dueDate),
+      dependsOnTaskIds: dependsOnTaskIds ?? this.dependsOnTaskIds,
     );
   }
 
@@ -90,5 +96,6 @@ class Task extends Equatable {
         blockedReason,
         priority,
         dueDate,
+        dependsOnTaskIds,
       ];
 }

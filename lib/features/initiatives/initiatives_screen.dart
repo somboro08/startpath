@@ -38,6 +38,12 @@ class _InitiativesScreenState extends ConsumerState<InitiativesScreen> {
 
   Future<void> _create() async {
     final titleCtrl = TextEditingController();
+    final objectiveCtrl = TextEditingController();
+    final targetCtrl = TextEditingController();
+    final unitCtrl = TextEditingController(text: 'résultats');
+    var priorityScore = 3;
+    var strategicFitScore = 3;
+    var effortScore = 3;
     var kind = InitiativeKind.participate;
     String? stageId = widget.stageId;
 
@@ -70,6 +76,10 @@ class _InitiativesScreenState extends ConsumerState<InitiativesScreen> {
                   }
                   return Result.guard(() async {
                     final id = _uuid.v4();
+                    final target = targetCtrl.text.trim().isEmpty ? null : double.tryParse(targetCtrl.text.trim().replaceAll(',', '.'));
+                    if (targetCtrl.text.trim().isNotEmpty && (target == null || target < 0)) {
+                      throw const FormatException('La cible doit être un nombre positif.');
+                    }
                     await ref.read(initiativeRepositoryProvider).save(
                           Initiative(
                             id: id,
@@ -77,6 +87,12 @@ class _InitiativesScreenState extends ConsumerState<InitiativesScreen> {
                             kind: kind,
                             title: title,
                             status: InitiativeStatus.preparation,
+                            objective: objectiveCtrl.text.trim().isEmpty ? null : objectiveCtrl.text.trim(),
+                            targetValue: target,
+                            metricUnit: unitCtrl.text.trim().isEmpty ? null : unitCtrl.text.trim(),
+                            priorityScore: priorityScore,
+                            strategicFitScore: strategicFitScore,
+                            effortScore: effortScore,
                           ),
                         );
                     await ref.read(journalRepositoryProvider).add(JournalEntry(
@@ -97,6 +113,18 @@ class _InitiativesScreenState extends ConsumerState<InitiativesScreen> {
                       label: 'Titre',
                       hint: 'Ex. Salon AgriTech',
                     ),
+                    const SizedBox(height: 12),
+                    AppTextArea(controller: objectiveCtrl, label: 'Objectif mesurable', hint: 'Quel résultat concret doit produire cette initiative ?', minLines: 2, maxLines: 3),
+                    const SizedBox(height: 12),
+                    AppTextField(controller: targetCtrl, label: 'Cible chiffrée (facultatif)', hint: 'Ex. 20', keyboardType: const TextInputType.numberWithOptions(decimal: true)),
+                    const SizedBox(height: 12),
+                    AppTextField(controller: unitCtrl, label: 'Unité de mesure', hint: 'Ex. prospects, ventes, participants'),
+                    const SizedBox(height: 12),
+                    AppSelect<int>(label: 'Priorité / impact', value: priorityScore, items: [1, 2, 3, 4, 5], itemLabel: (v) => '$v / 5', onChanged: (v) => setLocal(() => priorityScore = v ?? 3)),
+                    const SizedBox(height: 8),
+                    AppSelect<int>(label: 'Alignement stratégique', value: strategicFitScore, items: [1, 2, 3, 4, 5], itemLabel: (v) => '$v / 5', onChanged: (v) => setLocal(() => strategicFitScore = v ?? 3)),
+                    const SizedBox(height: 8),
+                    AppSelect<int>(label: 'Effort requis (1 = faible)', value: effortScore, items: [1, 2, 3, 4, 5], itemLabel: (v) => '$v / 5', onChanged: (v) => setLocal(() => effortScore = v ?? 3)),
                     const SizedBox(height: 12),
                     AppSelect<InitiativeKind>(
                       label: 'Type',
@@ -129,7 +157,7 @@ class _InitiativesScreenState extends ConsumerState<InitiativesScreen> {
       },
     );
 
-    titleCtrl.dispose();
+    titleCtrl.dispose(); objectiveCtrl.dispose(); targetCtrl.dispose(); unitCtrl.dispose();
     if (result != null && mounted) {
       result.when(
         success: (_) {
@@ -168,6 +196,7 @@ class _InitiativesScreenState extends ConsumerState<InitiativesScreen> {
     final benefitCtrl = TextEditingController(text: ini.outcomeBenefit ?? '');
     final impactCtrl = TextEditingController(text: ini.progressImpact ?? '');
     final summaryCtrl = TextEditingController(text: ini.summary ?? '');
+    final actualCtrl = TextEditingController(text: ini.actualValue?.toString() ?? '');
 
     final result = await showDialog<Result<void>>(
       context: context,
@@ -177,6 +206,8 @@ class _InitiativesScreenState extends ConsumerState<InitiativesScreen> {
             title: 'Bilan — ${ini.title}',
             submitLabel: 'Enregistrer le bilan',
             onSubmit: () async {
+              final actual = actualCtrl.text.trim().isEmpty ? null : double.tryParse(actualCtrl.text.trim().replaceAll(',', '.'));
+              if (actualCtrl.text.trim().isNotEmpty && (actual == null || actual < 0)) return const Failure('Le résultat mesuré doit être un nombre positif.');
               return Result.guard(() async {
                 await ref.read(initiativeRepositoryProvider).save(
                       ini.copyWith(
@@ -184,6 +215,8 @@ class _InitiativesScreenState extends ConsumerState<InitiativesScreen> {
                         outcomeBenefit: benefitCtrl.text.trim(),
                         progressImpact: impactCtrl.text.trim(),
                         summary: summaryCtrl.text.trim(),
+                        actualValue: actual,
+                        clearActualValue: actual == null,
                       ),
                     );
                 await ref.read(journalRepositoryProvider).add(JournalEntry(
@@ -201,6 +234,9 @@ class _InitiativesScreenState extends ConsumerState<InitiativesScreen> {
             },
             child: Column(
               children: [
+                if (ini.targetValue != null) Text('Cible : ${ini.targetValue} ${ini.metricUnit ?? ''}', style: AppText.uiStrong),
+                AppTextField(controller: actualCtrl, label: 'Résultat obtenu', hint: 'Valeur mesurée', keyboardType: const TextInputType.numberWithOptions(decimal: true)),
+                const SizedBox(height: 12),
                 AppTextArea(
                   controller: benefitCtrl,
                   label: 'Ce que l\'initiative a apporté',
@@ -230,7 +266,7 @@ class _InitiativesScreenState extends ConsumerState<InitiativesScreen> {
 
     benefitCtrl.dispose();
     impactCtrl.dispose();
-    summaryCtrl.dispose();
+    summaryCtrl.dispose(); actualCtrl.dispose();
 
     if (result != null && mounted) {
       result.when(
@@ -292,7 +328,8 @@ class _InitiativesScreenState extends ConsumerState<InitiativesScreen> {
 
                 var list = iniSnap.data!
                     .where((initiative) => stageIds.contains(initiative.stageId))
-                    .toList();
+                    .toList()
+                  ..sort((a, b) => b.evaluationScore.compareTo(a.evaluationScore));
                 if (_statusFilter != null) {
                   list = list
                       .where((i) => i.status == _statusFilter)
@@ -372,7 +409,7 @@ class _InitiativesScreenState extends ConsumerState<InitiativesScreen> {
                                   return Row(
                                     children: [
                                       Expanded(
-                                        child: Text(ini.title,
+                                        child: Text('${ini.title} · ${ini.evaluationScore.toStringAsFixed(1)}/5',
                                             style: AppText.ui,
                                             overflow:
                                                 TextOverflow.ellipsis),
@@ -460,6 +497,21 @@ class _Detail extends StatelessWidget {
             Text('Pourquoi', style: AppText.heading),
             Text(initiative.why!, style: AppText.body),
             const SizedBox(height: 12),
+          ],
+          if (initiative.objective != null) ...[
+            Text('Objectif', style: AppText.heading),
+            Text(initiative.objective!, style: AppText.body),
+            const SizedBox(height: 12),
+          ],
+          Text('Évaluation stratégique', style: AppText.heading),
+          Text('Score : ${initiative.evaluationScore.toStringAsFixed(1)} / 5', style: AppText.uiStrong),
+          Text('Impact ${initiative.priorityScore}/5 · Alignement ${initiative.strategicFitScore}/5 · Effort ${initiative.effortScore}/5', style: AppText.caption),
+          if (initiative.targetValue != null) ...[
+            const SizedBox(height: 12),
+            Text('Indicateur de résultat', style: AppText.heading),
+            Text('${initiative.actualValue?.toString() ?? 'Non mesuré'} / ${initiative.targetValue} ${initiative.metricUnit ?? ''}', style: AppText.body),
+            if (initiative.actualValue != null && initiative.targetValue! > 0)
+              LinearProgressIndicator(value: (initiative.actualValue! / initiative.targetValue!).clamp(0.0, 1.0)),
           ],
           if (initiative.expectedBenefit != null) ...[
             Text('Apport attendu', style: AppText.heading),
