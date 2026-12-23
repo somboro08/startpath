@@ -393,45 +393,6 @@ class DriftUiStateRepository extends DriftRepositoryBase
       saveRecord('ui_state', 'main', value, parentId: 'main');
 }
 
-class LocalSyncService implements SyncService {
-  LocalSyncService(this.db) {
-    refresh();
-    _changes = db.select(db.localRecords).watch().listen((_) => refresh());
-  }
-  final LocalDatabase db;
-  final _controller = StreamController<SyncState>.broadcast();
-  late final StreamSubscription<List<LocalRecord>> _changes;
-  SyncState _current = SyncState.offline;
-  int pendingCount = 0;
-
-  @override
-  SyncState get current => _current;
-  @override
-  Stream<SyncState> get state => _controller.stream;
-
-  Future<void> refresh() async {
-    pendingCount = await db.pendingSyncCount();
-    await setState(SyncState.offline);
-  }
-
-  @override
-  Future<void> setState(SyncState state) async {
-    _current = state;
-    if (!_controller.isClosed) _controller.add(state);
-  }
-
-  @override
-  Future<void> markPending(int count) async {
-    pendingCount = count;
-    await setState(SyncState.offline);
-  }
-
-  Future<void> dispose() async {
-    await _changes.cancel();
-    await _controller.close();
-  }
-}
-
 class DriftWorkshopRepository extends DriftRepositoryBase
     implements WorkshopRepository {
   DriftWorkshopRepository(super.db);
