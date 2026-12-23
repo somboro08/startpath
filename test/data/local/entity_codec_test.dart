@@ -55,7 +55,7 @@ void main() {
         sourceEntries: const ['j1'])),
       ('transaction', Transaction(id: 'tx', kind: TransactionKind.expense,
         amountMinor: 250000, currency: 'XOF', stageId: 's', memberId: 'm',
-        note: 'Déplacement', occurredAt: now)),
+        projectId: 'p', note: 'Déplacement', occurredAt: now)),
       ('ui_state', const UiState(zoom: 1.2, density: UiDensity.compact,
         reduceAnimations: true, openTabs: ['home', 'roadmap'],
         windowBounds: {'main': '0,0,1200,800'})),
