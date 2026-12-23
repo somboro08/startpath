@@ -108,6 +108,8 @@ class _DesignThinkingScreenState extends ConsumerState<DesignThinkingScreen> {
 
     final result = await Result.guard(() async {
       final clock = ref.read(clockProvider);
+      final project = await ref.read(projectRepositoryProvider).getCurrent();
+      if (project == null) throw StateError('Aucun projet actif.');
       final content = {
         for (final p in _phases) p.name: _ctrls[p.name]!.text.trim(),
       };
@@ -119,12 +121,9 @@ class _DesignThinkingScreenState extends ConsumerState<DesignThinkingScreen> {
 
       String? taskId;
       if (createTasks) {
-        final project =
-            await ref.read(projectRepositoryProvider).getCurrent();
-        if (project != null) {
-          taskId = _uuid.v4();
-          final prototype = content[DesignThinkingPhase.prototype.name] ?? '';
-          await ref.read(taskRepositoryProvider).save(Task(
+        taskId = _uuid.v4();
+        final prototype = content[DesignThinkingPhase.prototype.name] ?? '';
+        await ref.read(taskRepositoryProvider).save(Task(
                 id: taskId,
                 stageId: project.currentStageId,
                 title: prototype.isEmpty
@@ -134,8 +133,18 @@ class _DesignThinkingScreenState extends ConsumerState<DesignThinkingScreen> {
                 origin: TaskOrigin.suggested,
                 note: 'Issu du design thinking (${session.id})',
               ));
-        }
       }
+
+      await ref.read(workshopRepositoryProvider).save(WorkshopSession(
+        id: session.id,
+        projectId: project.id,
+        kind: WorkshopKind.designThinking,
+        title: 'Design thinking · ${project.name}',
+        summary: content[DesignThinkingPhase.definition.name] ?? 'Session design thinking',
+        content: content,
+        createdAt: clock.now(),
+        linkedTaskId: taskId,
+      ));
 
       await ref.read(journalRepositoryProvider).add(JournalEntry(
             id: _uuid.v4(),
@@ -147,6 +156,7 @@ class _DesignThinkingScreenState extends ConsumerState<DesignThinkingScreen> {
                   orElse: () => 'Session enregistrée',
                 ),
             linkedEntityType: 'design_thinking',
+            projectId: project.id,
             linkedEntityId: session.id,
             occurredAt: clock.now(),
           ));

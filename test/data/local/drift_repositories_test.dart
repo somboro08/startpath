@@ -259,6 +259,53 @@ void main() {
     }
   });
 
+  test('workshops and project memory persist and stay isolated by project', () async {
+    final workshops = DriftWorkshopRepository(database);
+    final memory = DriftProjectMemoryRepository(database);
+    final now = DateTime.utc(2026, 12, 23);
+    final session = WorkshopSession(
+      id: 'workshop-a',
+      projectId: 'project-a',
+      kind: WorkshopKind.fiveWhys,
+      title: 'Retards de livraison',
+      summary: 'Manque de stock',
+      content: const {'problem': 'Retards', 'why1': 'Stock insuffisant'},
+      createdAt: now,
+    );
+    final decision = ProjectMemoryEntry(
+      id: 'memory-a',
+      projectId: 'project-a',
+      kind: ProjectMemoryKind.decision,
+      title: 'Tester un stock minimum',
+      content: 'Maintenir une réserve pour les produits prioritaires.',
+      tags: const ['opérations'],
+      createdAt: now,
+      updatedAt: now,
+    );
+    await workshops.save(session);
+    await memory.save(decision);
+    await workshops.save(WorkshopSession(
+      id: 'workshop-b', projectId: 'project-b',
+      kind: WorkshopKind.designThinking, title: 'Atelier B',
+      summary: '', content: const {}, createdAt: now,
+    ));
+    await memory.save(ProjectMemoryEntry(
+      id: 'memory-b', projectId: 'project-b',
+      kind: ProjectMemoryKind.learning, title: 'Apprentissage B',
+      content: 'Connaissance du projet B', createdAt: now, updatedAt: now,
+    ));
+
+    expect(await workshops.get(session.id), session);
+    expect(await memory.get(decision.id), decision);
+    expect((await workshops.watchByProject('project-a').first).map((v) => v.id), ['workshop-a']);
+    expect((await memory.watchByProject('project-a').first).map((v) => v.id), ['memory-a']);
+
+    await workshops.delete(session.id);
+    await memory.delete(decision.id);
+    expect(await workshops.get(session.id), isNull);
+    expect(await memory.get(decision.id), isNull);
+  });
+
   test('local writes are queued for future synchronization', () async {
     final project = Project(
       id: 'project-queue',

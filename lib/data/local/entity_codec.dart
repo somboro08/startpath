@@ -99,6 +99,18 @@ Map<String, dynamic> encodeEntity(Object value) {
       'versions': value.versions.map((v) => {'id': v.id, 'text': v.text,
         'slidePlan': v.slidePlan, 'createdAt': _iso(v.createdAt)}).toList()};
   }
+  if (value is WorkshopSession) {
+    return {'id': value.id, 'projectId': value.projectId, 'kind': value.kind.name,
+      'title': value.title, 'summary': value.summary, 'content': value.content,
+      'createdAt': _iso(value.createdAt), 'linkedTaskId': value.linkedTaskId};
+  }
+  if (value is ProjectMemoryEntry) {
+    return {'id': value.id, 'projectId': value.projectId, 'kind': value.kind.name,
+      'title': value.title, 'content': value.content, 'context': value.context,
+      'tags': value.tags, 'relatedEntityType': value.relatedEntityType,
+      'relatedEntityId': value.relatedEntityId, 'createdAt': _iso(value.createdAt),
+      'updatedAt': _iso(value.updatedAt)};
+  }
   if (value is Dossier) {
     return {'id': value.id, 'projectId': value.projectId, 'kind': value.kind.name, 'targetName': value.targetName,
       'deadline': _iso(value.deadline), 'sections': value.sections,
@@ -222,6 +234,20 @@ Object decodeEntity(String type, String payload) {
           return PitchVersion(id: m['id'] as String, text: m['text'] as String,
             slidePlan: _strings(m['slidePlan']), createdAt: _date(m['createdAt'])!);
         }).toList());
+    case 'workshop':
+      return WorkshopSession(id: j['id'] as String, projectId: j['projectId'] as String,
+        kind: _enum(WorkshopKind.values, j['kind'], WorkshopKind.fiveWhys),
+        title: j['title'] as String, summary: j['summary'] as String,
+        content: _stringMap(j['content']), createdAt: _date(j['createdAt'])!,
+        linkedTaskId: j['linkedTaskId'] as String?);
+    case 'project_memory':
+      return ProjectMemoryEntry(id: j['id'] as String, projectId: j['projectId'] as String,
+        kind: _enum(ProjectMemoryKind.values, j['kind'], ProjectMemoryKind.learning),
+        title: j['title'] as String, content: j['content'] as String,
+        context: j['context'] as String?, tags: _strings(j['tags']),
+        relatedEntityType: j['relatedEntityType'] as String?,
+        relatedEntityId: j['relatedEntityId'] as String?,
+        createdAt: _date(j['createdAt'])!, updatedAt: _date(j['updatedAt'])!);
     case 'dossier':
       return Dossier(id: j['id'] as String, projectId: j['projectId'] as String?,
         kind: _enum(DossierKind.values, j['kind'], DossierKind.program),

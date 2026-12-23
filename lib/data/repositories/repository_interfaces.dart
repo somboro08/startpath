@@ -124,3 +124,17 @@ abstract class TransactionRepository {
   Future<void> save(Transaction tx);
   Future<void> delete(String id);
 }
+
+abstract class WorkshopRepository {
+  Stream<List<WorkshopSession>> watchByProject(String projectId);
+  Future<WorkshopSession?> get(String id);
+  Future<void> save(WorkshopSession session);
+  Future<void> delete(String id);
+}
+
+abstract class ProjectMemoryRepository {
+  Stream<List<ProjectMemoryEntry>> watchByProject(String projectId);
+  Future<ProjectMemoryEntry?> get(String id);
+  Future<void> save(ProjectMemoryEntry entry);
+  Future<void> delete(String id);
+}

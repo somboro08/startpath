@@ -13,3 +13,6 @@ export 'contact.dart';
 export 'bmc.dart';
 export 'workshops.dart';
 export 'finance.dart';
+
+export 'workshop_session.dart';
+export 'project_memory_entry.dart';

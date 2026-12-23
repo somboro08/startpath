@@ -55,6 +55,18 @@ void main() {
       ('dossier', Dossier(id: 'ds', projectId: 'p', kind: DossierKind.grant, targetName: 'Programme',
         deadline: now, sections: const {'impact': 'Impact attendu'},
         sourceEntries: const ['j1'])),
+      ('workshop', WorkshopSession(
+        id: 'ws', projectId: 'p', kind: WorkshopKind.designThinking,
+        title: 'Atelier utilisateurs', summary: 'Besoin identifié',
+        content: const {'empathy': 'Entretiens', 'definition': 'Réduire les délais'},
+        createdAt: now, linkedTaskId: 't1')),
+      ('project_memory', ProjectMemoryEntry(
+        id: 'pm', projectId: 'p', kind: ProjectMemoryKind.learning,
+        title: 'Les utilisateurs veulent la simplicité',
+        content: 'Les tests confirment cette hypothèse.',
+        context: 'Entretiens de décembre', tags: const ['UX', 'test'],
+        relatedEntityType: 'workshop', relatedEntityId: 'ws',
+        createdAt: now, updatedAt: now)),
       ('transaction', Transaction(id: 'tx', kind: TransactionKind.expense,
         amountMinor: 250000, currency: 'XOF', stageId: 's', memberId: 'm',
         projectId: 'p', note: 'Déplacement', occurredAt: now)),
