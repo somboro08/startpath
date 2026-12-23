@@ -62,7 +62,7 @@ Map<String, dynamic> encodeEntity(Object value) {
   }
   if (value is JournalEntry) {
     return {'id': value.id, 'kind': value.kind.name, 'title': value.title,
-      'summary': value.summary, 'linkedEntityType': value.linkedEntityType,
+      'summary': value.summary, 'projectId': value.projectId, 'linkedEntityType': value.linkedEntityType,
       'linkedEntityId': value.linkedEntityId, 'occurredAt': _iso(value.occurredAt)};
   }
   if (value is Initiative) {
@@ -73,13 +73,13 @@ Map<String, dynamic> encodeEntity(Object value) {
       'summary': value.summary};
   }
   if (value is Contact) {
-    return {'id': value.id, 'name': value.name, 'organization': value.organization,
+    return {'id': value.id, 'projectId': value.projectId, 'name': value.name, 'organization': value.organization,
       'roleTitle': value.roleTitle, 'channel': value.channel, 'status': value.status.name,
       'sourceInitiativeId': value.sourceInitiativeId, 'nextFollowUp': _iso(value.nextFollowUp),
       'notes': value.notes};
   }
   if (value is Document) {
-    return {'id': value.id, 'stageId': value.stageId, 'name': value.name, 'kind': value.kind,
+    return {'id': value.id, 'stageId': value.stageId, 'projectId': value.projectId, 'name': value.name, 'kind': value.kind,
       'createdBy': value.createdBy,
       'versions': value.versions.map((v) => {'id': v.id, 'createdAt': _iso(v.createdAt),
         'label': v.label, 'contentPath': v.contentPath}).toList(),
@@ -92,19 +92,19 @@ Map<String, dynamic> encodeEntity(Object value) {
         {'key': b.key, 'text': b.text, 'status': b.status.name}).toList()};
   }
   if (value is Pitch) {
-    return {'id': value.id, 'kind': value.kind.name, 'durationSeconds': value.durationSeconds,
+    return {'id': value.id, 'projectId': value.projectId, 'kind': value.kind.name, 'durationSeconds': value.durationSeconds,
       'versions': value.versions.map((v) => {'id': v.id, 'text': v.text,
         'slidePlan': v.slidePlan, 'createdAt': _iso(v.createdAt)}).toList()};
   }
   if (value is Dossier) {
-    return {'id': value.id, 'kind': value.kind.name, 'targetName': value.targetName,
+    return {'id': value.id, 'projectId': value.projectId, 'kind': value.kind.name, 'targetName': value.targetName,
       'deadline': _iso(value.deadline), 'sections': value.sections,
       'sourceEntries': value.sourceEntries};
   }
   if (value is Transaction) {
     return {'id': value.id, 'kind': value.kind.name, 'amountMinor': value.amountMinor,
       'currency': value.currency, 'stageId': value.stageId, 'memberId': value.memberId,
-      'note': value.note, 'occurredAt': _iso(value.occurredAt)};
+      'projectId': value.projectId, 'note': value.note, 'occurredAt': _iso(value.occurredAt)};
   }
   if (value is UiState) return value.toJson();
   throw ArgumentError('Unsupported local entity: ${value.runtimeType}');
@@ -163,6 +163,7 @@ Object decodeEntity(String type, String payload) {
       return JournalEntry(id: j['id'] as String,
         kind: _enum(JournalKind.values, j['kind'], JournalKind.decision),
         title: j['title'] as String, summary: j['summary'] as String,
+        projectId: j['projectId'] as String?,
         linkedEntityType: j['linkedEntityType'] as String?,
         linkedEntityId: j['linkedEntityId'] as String?,
         occurredAt: _date(j['occurredAt'])!);
@@ -175,14 +176,14 @@ Object decodeEntity(String type, String payload) {
         outcomeBenefit: j['outcomeBenefit'] as String?, progressImpact: j['progressImpact'] as String?,
         summary: j['summary'] as String?);
     case 'contact':
-      return Contact(id: j['id'] as String, name: j['name'] as String,
+      return Contact(id: j['id'] as String, projectId: j['projectId'] as String?, name: j['name'] as String,
         organization: j['organization'] as String?, roleTitle: j['roleTitle'] as String?,
         channel: j['channel'] as String?,
         status: _enum(ContactStatus.values, j['status'], ContactStatus.toContact),
         sourceInitiativeId: j['sourceInitiativeId'] as String?,
         nextFollowUp: _date(j['nextFollowUp']), notes: j['notes'] as String?);
     case 'document':
-      return Document(id: j['id'] as String, stageId: j['stageId'] as String?,
+      return Document(id: j['id'] as String, stageId: j['stageId'] as String?, projectId: j['projectId'] as String?,
         name: j['name'] as String, kind: j['kind'] as String, createdBy: j['createdBy'] as String,
         versions: (j['versions'] as List<dynamic>).map((v) {
           final m = v as Map<String, dynamic>;
@@ -203,7 +204,7 @@ Object decodeEntity(String type, String payload) {
             status: _enum(BmcBlockStatus.values, m['status'], BmcBlockStatus.hypothesis));
         }).toList());
     case 'pitch':
-      return Pitch(id: j['id'] as String,
+      return Pitch(id: j['id'] as String, projectId: j['projectId'] as String?,
         kind: _enum(PitchKind.values, j['kind'], PitchKind.thirtySeconds),
         durationSeconds: j['durationSeconds'] as int,
         versions: (j['versions'] as List<dynamic>).map((v) {
@@ -212,7 +213,7 @@ Object decodeEntity(String type, String payload) {
             slidePlan: _strings(m['slidePlan']), createdAt: _date(m['createdAt'])!);
         }).toList());
     case 'dossier':
-      return Dossier(id: j['id'] as String,
+      return Dossier(id: j['id'] as String, projectId: j['projectId'] as String?,
         kind: _enum(DossierKind.values, j['kind'], DossierKind.program),
         targetName: j['targetName'] as String, deadline: _date(j['deadline'])!,
         sections: _stringMap(j['sections']), sourceEntries: _strings(j['sourceEntries']));
@@ -221,7 +222,7 @@ Object decodeEntity(String type, String payload) {
         kind: _enum(TransactionKind.values, j['kind'], TransactionKind.expense),
         amountMinor: j['amountMinor'] as int, currency: j['currency'] as String,
         stageId: j['stageId'] as String?, memberId: j['memberId'] as String?,
-        note: j['note'] as String?, occurredAt: _date(j['occurredAt'])!);
+        projectId: j['projectId'] as String?, note: j['note'] as String?, occurredAt: _date(j['occurredAt'])!);
     case 'ui_state':
       return UiState.fromJson(j);
     default:

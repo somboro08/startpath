@@ -7,6 +7,7 @@ class Contact extends Equatable {
     required this.id,
     required this.name,
     required this.status,
+    this.projectId,
     this.organization,
     this.roleTitle,
     this.channel,
@@ -16,6 +17,8 @@ class Contact extends Equatable {
   });
 
   final String id;
+  /// Project owning this contact; null only for legacy unassigned records.
+  final String? projectId;
   final String name;
   final String? organization;
   final String? roleTitle;
@@ -28,6 +31,7 @@ class Contact extends Equatable {
   Contact copyWith({
     String? id,
     String? name,
+    String? projectId,
     String? organization,
     String? roleTitle,
     String? channel,
@@ -39,6 +43,7 @@ class Contact extends Equatable {
     return Contact(
       id: id ?? this.id,
       name: name ?? this.name,
+      projectId: projectId ?? this.projectId,
       organization: organization ?? this.organization,
       roleTitle: roleTitle ?? this.roleTitle,
       channel: channel ?? this.channel,
@@ -52,6 +57,7 @@ class Contact extends Equatable {
   @override
   List<Object?> get props => [
         id,
+        projectId,
         name,
         organization,
         roleTitle,

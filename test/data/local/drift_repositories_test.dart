@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:io';
+
+import 'package:drift/native.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 
@@ -111,6 +114,149 @@ void main() {
         row.entityType == 'contact' &&
         row.id == contact.id &&
         row.deletedAt != null), isTrue);
+  });
+
+  test('transactions remain isolated between projects in Drift', () async {
+    final repository = DriftTransactionRepository(database);
+    final now = DateTime.utc(2026, 12, 22);
+
+    final first = Transaction(
+      id: 'tx-project-a',
+      projectId: 'project-a',
+      kind: TransactionKind.income,
+      amountMinor: 15000,
+      currency: 'XOF',
+      occurredAt: now,
+    );
+    final second = Transaction(
+      id: 'tx-project-b',
+      projectId: 'project-b',
+      kind: TransactionKind.expense,
+      amountMinor: 5000,
+      currency: 'XOF',
+      occurredAt: now,
+    );
+    final legacy = Transaction(
+      id: 'tx-unassigned',
+      kind: TransactionKind.expense,
+      amountMinor: 1000,
+      currency: 'XOF',
+      occurredAt: now,
+    );
+
+    await repository.save(first);
+    await repository.save(second);
+    await repository.save(legacy);
+
+    expect(await repository.watchByProject('project-a').first, [first]);
+    expect(await repository.watchByProject('project-b').first, [second]);
+    expect(await repository.watchAll().first, containsAll([first, second, legacy]));
+  });
+
+  test('journal entries are isolated by project and legacy entries stay unassigned', () async {
+    final repository = DriftJournalRepository(database);
+    final now = DateTime.utc(2026, 12, 22);
+    final first = JournalEntry(
+      id: 'journal-a', projectId: 'a', kind: JournalKind.decision,
+      title: 'Décision A', summary: '', occurredAt: now,
+    );
+    final second = JournalEntry(
+      id: 'journal-b', projectId: 'b', kind: JournalKind.decision,
+      title: 'Décision B', summary: '', occurredAt: now,
+    );
+    final legacy = JournalEntry(
+      id: 'journal-legacy', kind: JournalKind.decision,
+      title: 'Ancienne entrée', summary: '', occurredAt: now,
+    );
+
+    await repository.add(first);
+    await repository.add(second);
+    await repository.add(legacy);
+
+    expect(await repository.watchByProject('a').first, [first]);
+    expect(await repository.watchByProject('b').first, [second]);
+    expect(await repository.watchAll().first, containsAll([first, second, legacy]));
+  });
+
+  test('contacts, documents, pitches and dossiers are isolated by project', () async {
+    final now = DateTime.utc(2026, 12, 22);
+    final contactRepo = DriftContactRepository(database);
+    final documentRepo = DriftDocumentRepository(database);
+    final pitchRepo = DriftPitchRepository(database);
+    final dossierRepo = DriftDossierRepository(database);
+
+    await contactRepo.save(Contact(id: 'contact-a', projectId: 'a', name: 'A', status: ContactStatus.engaged));
+    await contactRepo.save(Contact(id: 'contact-b', projectId: 'b', name: 'B', status: ContactStatus.engaged));
+    await documentRepo.save(Document(id: 'doc-a', projectId: 'a', name: 'A', kind: 'pdf', versions: const [], recipients: const [], createdBy: 'test'));
+    await documentRepo.save(Document(id: 'doc-b', projectId: 'b', name: 'B', kind: 'pdf', versions: const [], recipients: const [], createdBy: 'test'));
+    await pitchRepo.save(Pitch(id: 'pitch-a', projectId: 'a', kind: PitchKind.jury, durationSeconds: 90, versions: const []));
+    await pitchRepo.save(Pitch(id: 'pitch-b', projectId: 'b', kind: PitchKind.jury, durationSeconds: 90, versions: const []));
+    await dossierRepo.save(Dossier(id: 'dossier-a', projectId: 'a', kind: DossierKind.grant, targetName: 'A', deadline: now, sections: const {}, sourceEntries: const []));
+    await dossierRepo.save(Dossier(id: 'dossier-b', projectId: 'b', kind: DossierKind.grant, targetName: 'B', deadline: now, sections: const {}, sourceEntries: const []));
+
+    expect((await contactRepo.watchByProject('a').first).map((v) => v.id), ['contact-a']);
+    expect((await documentRepo.watchByProject('a').first).map((v) => v.id), ['doc-a']);
+    expect((await pitchRepo.watchByProject('a').first).map((v) => v.id), ['pitch-a']);
+    expect((await dossierRepo.watchByProject('a').first).map((v) => v.id), ['dossier-a']);
+    expect((await contactRepo.watchByProject('b').first).map((v) => v.id), ['contact-b']);
+    expect((await documentRepo.watchByProject('b').first).map((v) => v.id), ['doc-b']);
+    expect((await pitchRepo.watchByProject('b').first).map((v) => v.id), ['pitch-b']);
+    expect((await dossierRepo.watchByProject('b').first).map((v) => v.id), ['dossier-b']);
+  });
+
+  test('project-owned records survive closing and reopening a SQLite file', () async {
+    final directory = await Directory.systemTemp.createTemp('pilota-db-reopen-');
+    final file = File('${directory.path}/pilota.sqlite');
+    var fileDatabase = LocalDatabase(NativeDatabase(file));
+
+    try {
+      final project = Project(
+        id: 'persisted-project',
+        name: 'Persistant',
+        problem: 'Test de réouverture',
+        targetAudience: 'Équipe',
+        currentStageId: 'stage-1',
+        createdAt: DateTime.utc(2026, 12, 22),
+      );
+      await DriftProjectRepository(fileDatabase).save(project);
+      await DriftTransactionRepository(fileDatabase).save(Transaction(
+        id: 'persisted-transaction',
+        projectId: project.id,
+        kind: TransactionKind.income,
+        amountMinor: 42000,
+        currency: 'XOF',
+        occurredAt: DateTime.utc(2026, 12, 22),
+      ));
+      await DriftJournalRepository(fileDatabase).add(JournalEntry(
+        id: 'persisted-journal',
+        projectId: project.id,
+        kind: JournalKind.decision,
+        title: 'Décision persistée',
+        summary: 'Test de réouverture',
+        occurredAt: DateTime.utc(2026, 12, 22),
+      ));
+      await fileDatabase.close();
+
+      fileDatabase = LocalDatabase(NativeDatabase(file));
+      expect(await DriftProjectRepository(fileDatabase).getCurrent(), project);
+      expect(
+        (await DriftTransactionRepository(fileDatabase)
+                .watchByProject(project.id)
+                .first)
+            .map((item) => item.id),
+        ['persisted-transaction'],
+      );
+      expect(
+        (await DriftJournalRepository(fileDatabase)
+                .watchByProject(project.id)
+                .first)
+            .map((item) => item.id),
+        ['persisted-journal'],
+      );
+    } finally {
+      await fileDatabase.close();
+      await directory.delete(recursive: true);
+    }
   });
 
   test('local writes are queued for future synchronization', () async {

@@ -41,10 +41,13 @@ class Document extends Equatable {
     required this.recipients,
     required this.createdBy,
     this.stageId,
+    this.projectId,
   });
 
   final String id;
   final String? stageId;
+  /// Project owning this document; null for unassigned legacy records.
+  final String? projectId;
   final String name;
   final String kind;
   final List<DocumentVersion> versions;
@@ -53,5 +56,5 @@ class Document extends Equatable {
 
   @override
   List<Object?> get props =>
-      [id, stageId, name, kind, versions, recipients, createdBy];
+      [id, stageId, projectId, name, kind, versions, recipients, createdBy];
 }

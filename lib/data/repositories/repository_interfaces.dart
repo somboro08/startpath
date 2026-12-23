@@ -69,6 +69,7 @@ abstract class ProofRepository {
 }
 
 abstract class JournalRepository {
+  Stream<List<JournalEntry>> watchByProject(String projectId, {int limit = 50, int offset = 0});
   Stream<List<JournalEntry>> watchAll({int limit = 50, int offset = 0});
   Future<void> add(JournalEntry entry);
 }
@@ -81,6 +82,7 @@ abstract class InitiativeRepository {
 }
 
 abstract class ContactRepository {
+  Stream<List<Contact>> watchByProject(String projectId);
   Stream<List<Contact>> watchAll();
   Future<Contact?> get(String id);
   Future<void> save(Contact contact);
@@ -88,6 +90,7 @@ abstract class ContactRepository {
 }
 
 abstract class DocumentRepository {
+  Stream<List<Document>> watchByProject(String projectId);
   Stream<List<Document>> watchAll();
   Future<void> save(Document document);
 }
@@ -98,6 +101,7 @@ abstract class BmcRepository {
 }
 
 abstract class PitchRepository {
+  Stream<List<Pitch>> watchByProject(String projectId);
   Stream<List<Pitch>> watchAll();
   Future<Pitch?> get(String id);
   Future<void> save(Pitch pitch);
@@ -105,6 +109,7 @@ abstract class PitchRepository {
 }
 
 abstract class DossierRepository {
+  Stream<List<Dossier>> watchByProject(String projectId);
   Stream<List<Dossier>> watchAll();
   Future<Dossier?> get(String id);
   Future<void> save(Dossier dossier);
@@ -112,6 +117,9 @@ abstract class DossierRepository {
 }
 
 abstract class TransactionRepository {
+  /// Transactions explicitly owned by [projectId]. Legacy unassigned records
+  /// are intentionally excluded from project views.
+  Stream<List<Transaction>> watchByProject(String projectId);
   Stream<List<Transaction>> watchAll();
   Future<void> save(Transaction tx);
   Future<void> delete(String id);

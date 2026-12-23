@@ -73,6 +73,11 @@ class _FinancesScreenState extends ConsumerState<FinancesScreen> {
                   }
                   return Result.guard(() async {
                     final clock = ref.read(clockProvider);
+                    final project =
+                        await ref.read(projectRepositoryProvider).getCurrent();
+                    if (project == null) {
+                      throw StateError('Aucun projet actif.');
+                    }
                     final minor = (major * 100).round();
                     await ref.read(transactionRepositoryProvider).save(
                           Transaction(
@@ -80,6 +85,7 @@ class _FinancesScreenState extends ConsumerState<FinancesScreen> {
                             kind: kind,
                             amountMinor: minor,
                             currency: currency,
+                            projectId: project.id,
                             note: noteCtrl.text.trim().isEmpty
                                 ? null
                                 : noteCtrl.text.trim(),
@@ -183,187 +189,207 @@ class _FinancesScreenState extends ConsumerState<FinancesScreen> {
   Widget build(BuildContext context) {
     final dateFmt = DateFormat.yMMMd('fr');
 
-    return StreamBuilder<List<Transaction>>(
-      stream: ref.watch(transactionRepositoryProvider).watchAll(),
-      builder: (context, snap) {
-        if (snap.hasError) {
-          return Center(
-            child: InlineBanner(
-              isError: true,
-              message: 'Finances indisponibles.',
-              actions: [
-                AppButton(
-                  label: AppStrings.retry,
-                  variant: AppButtonVariant.secondary,
-                  onPressed: () => setState(() {}),
-                ),
-              ],
-            ),
-          );
-        }
-        if (!snap.hasData) {
+    return StreamBuilder<Project?>(
+      stream: ref.watch(projectRepositoryProvider).watchCurrent(),
+      builder: (context, projectSnap) {
+        if (!projectSnap.hasData) {
           return const Padding(
             padding: EdgeInsets.all(24),
             child: AppSkeletonText(lines: 4),
           );
         }
-
-        var txs = snap.data!;
-        final balance = balanceFrom(txs);
-        final currency = txs.isNotEmpty ? txs.first.currency : 'XOF';
-
-        if (_filter != null) {
-          txs = txs.where((t) => t.kind == _filter).toList();
+        final project = projectSnap.data;
+        if (project == null) {
+          return const EmptyState(
+            title: 'Aucun projet actif',
+            message: 'Sélectionnez un projet pour consulter ses finances.',
+          );
         }
-
-        final income = snap.data!
-            .where((t) =>
-                t.kind == TransactionKind.income ||
-                t.kind == TransactionKind.contribution)
-            .fold<int>(0, (s, t) => s + t.amountMinor);
-        final expenses = snap.data!
-            .where((t) => t.kind == TransactionKind.expense)
-            .fold<int>(0, (s, t) => s + t.amountMinor);
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-              child: Row(
-                children: [
-                  Text(AppStrings.finances, style: AppText.title),
-                  const Spacer(),
+        return StreamBuilder<List<Transaction>>(
+          stream: ref
+              .watch(transactionRepositoryProvider)
+              .watchByProject(project.id),
+          builder: (context, snap) {
+          if (snap.hasError) {
+            return Center(
+              child: InlineBanner(
+                isError: true,
+                message: 'Finances indisponibles.',
+                actions: [
                   AppButton(
-                    label: 'Nouveau mouvement',
-                    variant: AppButtonVariant.dark,
-                    icon: AppIcons.add,
-                    onPressed: _addTransaction,
+                    label: AppStrings.retry,
+                    variant: AppButtonVariant.secondary,
+                    onPressed: () => setState(() {}),
                   ),
                 ],
               ),
-            ),
-            if (_error != null)
+            );
+          }
+          if (!snap.hasData) {
+            return const Padding(
+              padding: EdgeInsets.all(24),
+              child: AppSkeletonText(lines: 4),
+            );
+          }
+  
+          var txs = snap.data!;
+          final balance = balanceFrom(txs);
+          final currency = txs.isNotEmpty ? txs.first.currency : 'XOF';
+  
+          if (_filter != null) {
+            txs = txs.where((t) => t.kind == _filter).toList();
+          }
+  
+          final income = snap.data!
+              .where((t) =>
+                  t.kind == TransactionKind.income ||
+                  t.kind == TransactionKind.contribution)
+              .fold<int>(0, (s, t) => s + t.amountMinor);
+          final expenses = snap.data!
+              .where((t) => t.kind == TransactionKind.expense)
+              .fold<int>(0, (s, t) => s + t.amountMinor);
+  
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+                child: Row(
+                  children: [
+                    Text(AppStrings.finances, style: AppText.title),
+                    const Spacer(),
+                    AppButton(
+                      label: 'Nouveau mouvement',
+                      variant: AppButtonVariant.dark,
+                      icon: AppIcons.add,
+                      onPressed: _addTransaction,
+                    ),
+                  ],
+                ),
+              ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: InlineBanner(isError: true, message: _error!),
+                ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: InlineBanner(isError: true, message: _error!),
+                child: Wrap(
+                  spacing: AppSpace.md,
+                  runSpacing: AppSpace.md,
+                  children: [
+                    SizedBox(
+                      width: 180,
+                      child: MetricTile(
+                        value: balance,
+                        label: 'Solde ($currency)',
+                        suffix: '',
+                      ),
+                    ),
+                    SizedBox(
+                      width: 160,
+                      child: MetricTile(
+                        value: income / 100.0,
+                        label: 'Entrées',
+                      ),
+                    ),
+                    SizedBox(
+                      width: 160,
+                      child: MetricTile(
+                        value: expenses / 100.0,
+                        label: 'Dépenses',
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Wrap(
-                spacing: AppSpace.md,
-                runSpacing: AppSpace.md,
-                children: [
-                  SizedBox(
-                    width: 180,
-                    child: MetricTile(
-                      value: balance,
-                      label: 'Solde ($currency)',
-                      suffix: '',
-                    ),
-                  ),
-                  SizedBox(
-                    width: 160,
-                    child: MetricTile(
-                      value: income / 100.0,
-                      label: 'Entrées',
-                    ),
-                  ),
-                  SizedBox(
-                    width: 160,
-                    child: MetricTile(
-                      value: expenses / 100.0,
-                      label: 'Dépenses',
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Row(
-                children: [
-                  AppChip(
-                    label: 'Tous',
-                    selected: _filter == null,
-                    onTap: () => setState(() => _filter = null),
-                  ),
-                  const SizedBox(width: 6),
-                  for (final k in TransactionKind.values) ...[
+              const SizedBox(height: 12),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Row(
+                  children: [
                     AppChip(
-                      label: _txKindLabel(k),
-                      selected: _filter == k,
-                      onTap: () => setState(() => _filter = k),
+                      label: 'Tous',
+                      selected: _filter == null,
+                      onTap: () => setState(() => _filter = null),
                     ),
                     const SizedBox(width: 6),
+                    for (final k in TransactionKind.values) ...[
+                      AppChip(
+                        label: _txKindLabel(k),
+                        selected: _filter == k,
+                        onTap: () => setState(() => _filter = k),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: snap.data!.isEmpty
-                  ? EmptyState(
-                      title: 'Aucun mouvement',
-                      message:
-                          'Enregistrez cotisations, dépenses et recettes de l\'équipe.',
-                      actionLabel: 'Nouveau mouvement',
-                      onAction: _addTransaction,
-                    )
-                  : txs.isEmpty
-                      ? const EmptyState(
-                          title: 'Aucun résultat',
-                          message: 'Changez le filtre pour voir d\'autres mouvements.',
-                        )
-                      : ListView.builder(
-                          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-                          itemCount: txs.length,
-                          itemBuilder: (context, i) {
-                            final t = txs[i];
-                            final sign =
-                                t.kind == TransactionKind.expense ? '−' : '+';
-                            final amount =
-                                '${sign}${(t.amountMinor / 100).toStringAsFixed(0)} ${t.currency}';
-                            return AppCard(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          _txKindLabel(t.kind),
-                                          style: AppText.uiStrong,
-                                        ),
-                                        Text(
-                                          [
-                                            dateFmt.format(t.occurredAt),
-                                            if (t.note != null) t.note!,
-                                          ].join(' · '),
-                                          style: AppText.caption.copyWith(
-                                              color: AppColors.ink500),
-                                        ),
-                                      ],
+              const SizedBox(height: 8),
+              Expanded(
+                child: snap.data!.isEmpty
+                    ? EmptyState(
+                        title: 'Aucun mouvement',
+                        message:
+                            'Enregistrez cotisations, dépenses et recettes de l\'équipe.',
+                        actionLabel: 'Nouveau mouvement',
+                        onAction: _addTransaction,
+                      )
+                    : txs.isEmpty
+                        ? const EmptyState(
+                            title: 'Aucun résultat',
+                            message: 'Changez le filtre pour voir d\'autres mouvements.',
+                          )
+                        : ListView.builder(
+                            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                            itemCount: txs.length,
+                            itemBuilder: (context, i) {
+                              final t = txs[i];
+                              final sign =
+                                  t.kind == TransactionKind.expense ? '−' : '+';
+                              final amount =
+                                  '${sign}${(t.amountMinor / 100).toStringAsFixed(0)} ${t.currency}';
+                              return AppCard(
+                                margin: const EdgeInsets.only(bottom: 8),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            _txKindLabel(t.kind),
+                                            style: AppText.uiStrong,
+                                          ),
+                                          Text(
+                                            [
+                                              dateFmt.format(t.occurredAt),
+                                              if (t.note != null) t.note!,
+                                            ].join(' · '),
+                                            style: AppText.caption.copyWith(
+                                                color: AppColors.ink500),
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                  ),
-                                  Text(amount, style: AppText.uiStrong),
-                                  const SizedBox(width: 8),
-                                  AppIconButton(
-                                    icon: AppIcons.trash,
-                                    tooltip: 'Supprimer',
-                                    onPressed: () => _delete(t),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-            ),
-          ],
+                                    Text(amount, style: AppText.uiStrong),
+                                    const SizedBox(width: 8),
+                                    AppIconButton(
+                                      icon: AppIcons.trash,
+                                      tooltip: 'Supprimer',
+                                      onPressed: () => _delete(t),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+              ),
+            ],
+          );
+            },
         );
       },
     );

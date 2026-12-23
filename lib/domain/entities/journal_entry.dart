@@ -9,6 +9,7 @@ class JournalEntry extends Equatable {
     required this.title,
     required this.summary,
     required this.occurredAt,
+    this.projectId,
     this.linkedEntityType,
     this.linkedEntityId,
   });
@@ -17,11 +18,13 @@ class JournalEntry extends Equatable {
   final JournalKind kind;
   final String title;
   final String summary;
+  /// Owning project; null is retained only for legacy unassigned entries.
+  final String? projectId;
   final String? linkedEntityType;
   final String? linkedEntityId;
   final DateTime occurredAt;
 
   @override
   List<Object?> get props =>
-      [id, kind, title, summary, linkedEntityType, linkedEntityId, occurredAt];
+      [id, kind, title, summary, projectId, linkedEntityType, linkedEntityId, occurredAt];
 }

@@ -235,13 +235,21 @@ class DriftJournalRepository extends DriftRepositoryBase
     implements JournalRepository {
   DriftJournalRepository(super.db);
   @override
+  Stream<List<JournalEntry>> watchByProject(String projectId, {int limit = 50, int offset = 0}) =>
+      _watchJournal(parentId: projectId, limit: limit, offset: offset);
+
+  @override
   Stream<List<JournalEntry>> watchAll({int limit = 50, int offset = 0}) =>
-      watchRecordsOf<JournalEntry>('journal').map((items) {
+      _watchJournal(limit: limit, offset: offset);
+
+  Stream<List<JournalEntry>> _watchJournal({String? parentId, required int limit, required int offset}) =>
+      watchRecordsOf<JournalEntry>('journal', parentId: parentId).map((items) {
         items.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
         return items.skip(offset).take(limit).toList();
       });
+
   @override
-  Future<void> add(JournalEntry value) => saveRecord('journal', value.id, value);
+  Future<void> add(JournalEntry value) => saveRecord('journal', value.id, value, parentId: value.projectId);
 }
 
 class DriftInitiativeRepository extends DriftRepositoryBase
@@ -265,11 +273,15 @@ class DriftContactRepository extends DriftRepositoryBase
     implements ContactRepository {
   DriftContactRepository(super.db);
   @override
+  Stream<List<Contact>> watchByProject(String id) =>
+      watchRecordsOf<Contact>('contact', parentId: id);
+  @override
   Stream<List<Contact>> watchAll() => watchRecordsOf<Contact>('contact');
   @override
   Future<Contact?> get(String id) => super.readRecord<Contact>('contact', id);
   @override
-  Future<void> save(Contact value) => saveRecord('contact', value.id, value);
+  Future<void> save(Contact value) =>
+      saveRecord('contact', value.id, value, parentId: value.projectId);
   @override
   Future<void> delete(String id) => deleteRecord('contact', id);
 }
@@ -278,10 +290,13 @@ class DriftDocumentRepository extends DriftRepositoryBase
     implements DocumentRepository {
   DriftDocumentRepository(super.db);
   @override
+  Stream<List<Document>> watchByProject(String id) =>
+      watchRecordsOf<Document>('document', parentId: id);
+  @override
   Stream<List<Document>> watchAll() => watchRecordsOf<Document>('document');
   @override
   Future<void> save(Document value) =>
-      saveRecord('document', value.id, value, parentId: value.stageId);
+      saveRecord('document', value.id, value, parentId: value.projectId);
 }
 
 class DriftBmcRepository extends DriftRepositoryBase implements BmcRepository {
@@ -300,11 +315,15 @@ class DriftBmcRepository extends DriftRepositoryBase implements BmcRepository {
 class DriftPitchRepository extends DriftRepositoryBase implements PitchRepository {
   DriftPitchRepository(super.db);
   @override
+  Stream<List<Pitch>> watchByProject(String id) =>
+      watchRecordsOf<Pitch>('pitch', parentId: id);
+  @override
   Stream<List<Pitch>> watchAll() => watchRecordsOf<Pitch>('pitch');
   @override
   Future<Pitch?> get(String id) => super.readRecord<Pitch>('pitch', id);
   @override
-  Future<void> save(Pitch value) => saveRecord('pitch', value.id, value);
+  Future<void> save(Pitch value) =>
+      saveRecord('pitch', value.id, value, parentId: value.projectId);
   @override
   Future<void> delete(String id) => deleteRecord('pitch', id);
 }
@@ -313,11 +332,15 @@ class DriftDossierRepository extends DriftRepositoryBase
     implements DossierRepository {
   DriftDossierRepository(super.db);
   @override
+  Stream<List<Dossier>> watchByProject(String id) =>
+      watchRecordsOf<Dossier>('dossier', parentId: id);
+  @override
   Stream<List<Dossier>> watchAll() => watchRecordsOf<Dossier>('dossier');
   @override
   Future<Dossier?> get(String id) => super.readRecord<Dossier>('dossier', id);
   @override
-  Future<void> save(Dossier value) => saveRecord('dossier', value.id, value);
+  Future<void> save(Dossier value) =>
+      saveRecord('dossier', value.id, value, parentId: value.projectId);
   @override
   Future<void> delete(String id) => deleteRecord('dossier', id);
 }
@@ -325,15 +348,26 @@ class DriftDossierRepository extends DriftRepositoryBase
 class DriftTransactionRepository extends DriftRepositoryBase
     implements TransactionRepository {
   DriftTransactionRepository(super.db);
+
+  List<Transaction> _sorted(List<Transaction> items) {
+    items.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+    return items;
+  }
+
+  @override
+  Stream<List<Transaction>> watchByProject(String projectId) =>
+      watchRecordsOf<Transaction>('transaction', parentId: projectId)
+          .map(_sorted);
+
   @override
   Stream<List<Transaction>> watchAll() =>
-      watchRecordsOf<Transaction>('transaction').map((items) {
-        items.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
-        return items;
-      });
+      watchRecordsOf<Transaction>('transaction').map(_sorted);
+
   @override
   Future<void> save(Transaction value) =>
-      saveRecord('transaction', value.id, value);
+      saveRecord('transaction', value.id, value,
+          parentId: value.projectId);
+
   @override
   Future<void> delete(String id) => deleteRecord('transaction', id);
 }

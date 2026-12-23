@@ -59,13 +59,16 @@ class Pitch extends Equatable {
     required this.kind,
     required this.durationSeconds,
     required this.versions,
+    this.projectId,
   });
 
   final String id;
+  /// Project owning this pitch; null for unassigned legacy records.
+  final String? projectId;
   final PitchKind kind;
   final int durationSeconds;
   final List<PitchVersion> versions;
 
   @override
-  List<Object?> get props => [id, kind, durationSeconds, versions];
+  List<Object?> get props => [id, projectId, kind, durationSeconds, versions];
 }

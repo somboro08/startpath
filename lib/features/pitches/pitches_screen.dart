@@ -64,8 +64,11 @@ class _PitchesScreenState extends ConsumerState<PitchesScreen> {
                   }
                   return Result.guard(() async {
                     final clock = ref.read(clockProvider);
+                    final project = await ref.read(projectRepositoryProvider).getCurrent();
+                    if (project == null) throw StateError('Aucun projet actif.');
                     final pitch = Pitch(
                       id: _uuid.v4(),
+                      projectId: project.id,
                       kind: kind,
                       durationSeconds: duration,
                       versions: [
@@ -152,6 +155,7 @@ class _PitchesScreenState extends ConsumerState<PitchesScreen> {
       );
       final updated = Pitch(
         id: pitch.id,
+        projectId: pitch.projectId,
         kind: pitch.kind,
         durationSeconds: pitch.durationSeconds,
         versions: [version, ...pitch.versions],
@@ -190,6 +194,7 @@ class _PitchesScreenState extends ConsumerState<PitchesScreen> {
       await ref.read(pitchRepositoryProvider).save(
             Pitch(
               id: pitch.id,
+              projectId: pitch.projectId,
               kind: pitch.kind,
               durationSeconds: pitch.durationSeconds,
               versions: [version, ...others],
@@ -231,7 +236,11 @@ class _PitchesScreenState extends ConsumerState<PitchesScreen> {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<Pitch>>(
-      stream: ref.watch(pitchRepositoryProvider).watchAll(),
+      stream: ref.watch(projectRepositoryProvider).watchCurrent().asyncExpand(
+        (project) => project == null
+            ? Stream<List<Pitch>>.value(const [])
+            : ref.watch(pitchRepositoryProvider).watchByProject(project.id),
+      ),
       builder: (context, snap) {
         if (snap.hasError) {
           return Center(
