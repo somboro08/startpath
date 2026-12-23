@@ -27,8 +27,6 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen> {
   int _tabIndex = 0;
   String? _error;
   bool _busy = false;
-  bool _calendarView = false;
-  DateTime _selectedCalendarDate = DateTime.now();
 
   Future<void> _toggleNeed(Need need) async {
     final result = await Result.guard(() async {
@@ -391,6 +389,8 @@ class _TasksTab extends ConsumerStatefulWidget {
 
 class _TasksTabState extends ConsumerState<_TasksTab> {
   static const _uuid = Uuid();
+  bool _calendarView = false;
+  DateTime _selectedCalendarDate = DateTime.now();
 
   Future<void> _log(Task task, String title, String summary) async {
     await ref.read(journalRepositoryProvider).add(JournalEntry(
