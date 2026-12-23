@@ -57,6 +57,7 @@ class Task extends Equatable {
     TaskPriority? priority,
     DateTime? dueDate,
     bool clearDueDate = false,
+    bool clearWeekStart = false,
     bool clearNote = false,
     bool clearEstimate = false,
     List<String>? dependsOnTaskIds,
@@ -71,7 +72,7 @@ class Task extends Equatable {
       status: status ?? this.status,
       origin: origin ?? this.origin,
       estimateMinutes: clearEstimate ? null : (estimateMinutes ?? this.estimateMinutes),
-      weekStart: weekStart ?? this.weekStart,
+      weekStart: clearWeekStart ? null : (weekStart ?? this.weekStart),
       blockedReason:
           clearBlockedReason ? null : (blockedReason ?? this.blockedReason),
       priority: priority ?? this.priority,
