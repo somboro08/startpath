@@ -325,15 +325,26 @@ class DriftDossierRepository extends DriftRepositoryBase
 class DriftTransactionRepository extends DriftRepositoryBase
     implements TransactionRepository {
   DriftTransactionRepository(super.db);
+
+  List<Transaction> _sorted(List<Transaction> items) {
+    items.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+    return items;
+  }
+
+  @override
+  Stream<List<Transaction>> watchByProject(String projectId) =>
+      watchRecordsOf<Transaction>('transaction', parentId: projectId)
+          .map(_sorted);
+
   @override
   Stream<List<Transaction>> watchAll() =>
-      watchRecordsOf<Transaction>('transaction').map((items) {
-        items.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
-        return items;
-      });
+      watchRecordsOf<Transaction>('transaction').map(_sorted);
+
   @override
   Future<void> save(Transaction value) =>
-      saveRecord('transaction', value.id, value);
+      saveRecord('transaction', value.id, value,
+          parentId: value.projectId);
+
   @override
   Future<void> delete(String id) => deleteRecord('transaction', id);
 }
