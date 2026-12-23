@@ -19,6 +19,7 @@ class FiveWhysScreen extends ConsumerStatefulWidget {
 }
 
 class _FiveWhysScreenState extends ConsumerState<FiveWhysScreen> {
+  final String _sessionId = _uuid.v4();
   final _problemCtrl = TextEditingController();
   final List<TextEditingController> _whyCtrls =
       List.generate(5, (_) => TextEditingController());
@@ -77,8 +78,10 @@ class _FiveWhysScreenState extends ConsumerState<FiveWhysScreen> {
 
     final result = await Result.guard(() async {
       final clock = ref.read(clockProvider);
+      final project = await ref.read(projectRepositoryProvider).getCurrent();
+      if (project == null) throw StateError('Aucun projet actif.');
       final session = FiveWhysSession(
-        id: _uuid.v4(),
+        id: _sessionId,
         problem: problem,
         whys: whys,
         rootCause: _rootCause ?? whys.last,
@@ -100,6 +103,20 @@ class _FiveWhysScreenState extends ConsumerState<FiveWhysScreen> {
               ));
         }
       }
+      await ref.read(workshopRepositoryProvider).save(WorkshopSession(
+        id: session.id,
+        projectId: project.id,
+        kind: WorkshopKind.fiveWhys,
+        title: session.problem,
+        summary: session.rootCause ?? '',
+        content: {
+          'problem': session.problem,
+          for (var i = 0; i < session.whys.length; i++) 'why${i + 1}': session.whys[i],
+          'rootCause': session.rootCause ?? '',
+        },
+        createdAt: clock.now(),
+        linkedTaskId: taskId,
+      ));
       await ref.read(journalRepositoryProvider).add(JournalEntry(
             id: _uuid.v4(),
             kind: JournalKind.workshop,
@@ -107,6 +124,7 @@ class _FiveWhysScreenState extends ConsumerState<FiveWhysScreen> {
             summary:
                 '${session.problem} → ${session.rootCause ?? ''}',
             linkedEntityType: 'five_whys',
+            projectId: project.id,
             linkedEntityId: session.id,
             occurredAt: clock.now(),
           ));
