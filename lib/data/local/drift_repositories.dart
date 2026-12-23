@@ -427,3 +427,45 @@ class LocalSyncService implements SyncService {
     await _controller.close();
   }
 }
+
+class DriftWorkshopRepository extends DriftRepositoryBase
+    implements WorkshopRepository {
+  DriftWorkshopRepository(super.db);
+
+  @override
+  Stream<List<WorkshopSession>> watchByProject(String projectId) =>
+      watchRecordsOf<WorkshopSession>('workshop', parentId: projectId)
+        .map((items) => items..sort((a, b) => b.createdAt.compareTo(a.createdAt)));
+
+  @override
+  Future<WorkshopSession?> get(String id) =>
+      super.readRecord<WorkshopSession>('workshop', id);
+
+  @override
+  Future<void> save(WorkshopSession value) =>
+      saveRecord('workshop', value.id, value, parentId: value.projectId);
+
+  @override
+  Future<void> delete(String id) => deleteRecord('workshop', id);
+}
+
+class DriftProjectMemoryRepository extends DriftRepositoryBase
+    implements ProjectMemoryRepository {
+  DriftProjectMemoryRepository(super.db);
+
+  @override
+  Stream<List<ProjectMemoryEntry>> watchByProject(String projectId) =>
+      watchRecordsOf<ProjectMemoryEntry>('project_memory', parentId: projectId)
+        .map((items) => items..sort((a, b) => b.updatedAt.compareTo(a.updatedAt)));
+
+  @override
+  Future<ProjectMemoryEntry?> get(String id) =>
+      super.readRecord<ProjectMemoryEntry>('project_memory', id);
+
+  @override
+  Future<void> save(ProjectMemoryEntry value) =>
+      saveRecord('project_memory', value.id, value, parentId: value.projectId);
+
+  @override
+  Future<void> delete(String id) => deleteRecord('project_memory', id);
+}
