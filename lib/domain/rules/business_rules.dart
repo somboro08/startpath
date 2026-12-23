@@ -145,3 +145,30 @@ double computeRegularity({
   if (weeksTracked <= 0) return 0.0;
   return (commitmentsKept / weeksTracked).clamp(0.0, 1.0);
 }
+
+
+/// Returns true when the proposed prerequisite links would create a cycle.
+/// A task can only depend on tasks that do not transitively depend on it.
+bool wouldCreateTaskDependencyCycle({
+  required List<Task> tasks,
+  required String taskId,
+  required List<String> dependsOnTaskIds,
+}) {
+  final graph = <String, List<String>>{
+    for (final task in tasks) task.id: task.dependsOnTaskIds,
+    taskId: dependsOnTaskIds,
+  };
+
+  bool reachesEditedTask(String id, Set<String> visited) {
+    if (id == taskId) return true;
+    if (!visited.add(id)) return false;
+    for (final dependencyId in graph[id] ?? const <String>[]) {
+      if (reachesEditedTask(dependencyId, visited)) return true;
+    }
+    return false;
+  }
+
+  return dependsOnTaskIds.any(
+    (dependencyId) => reachesEditedTask(dependencyId, <String>{}),
+  );
+}
