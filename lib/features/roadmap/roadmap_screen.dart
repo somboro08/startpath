@@ -432,8 +432,16 @@ class _TasksTabState extends ConsumerState<_TasksTab> {
                 return const Failure('La durée doit être un nombre positif.');
               }
               return Result.guard(() async {
+                final taskId = task?.id ?? _uuid.v4();
+                if (wouldCreateTaskDependencyCycle(
+                  tasks: dependencyCandidates,
+                  taskId: taskId,
+                  dependsOnTaskIds: dependencies.toList(),
+                )) {
+                  throw const FormatException('Cette dépendance créerait une boucle.');
+                }
                 final saved = task == null
-                  ? Task(id: _uuid.v4(), stageId: widget.stageId, title: name,
+                  ? Task(id: taskId, stageId: widget.stageId, title: name,
                       note: note.text.trim().isEmpty ? null : note.text.trim(),
                       assigneeId: assignee, status: TaskStatus.todo, origin: TaskOrigin.created,
                       estimateMinutes: minutes, priority: priority, dueDate: dueDate,
