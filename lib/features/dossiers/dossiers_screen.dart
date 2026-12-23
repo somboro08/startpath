@@ -172,6 +172,7 @@ class _DossiersScreenState extends ConsumerState<DossiersScreen> {
       sections[key] = text;
       await ref.read(dossierRepositoryProvider).save(Dossier(
             id: dossier.id,
+            projectId: dossier.projectId,
             kind: dossier.kind,
             targetName: dossier.targetName,
             deadline: dossier.deadline,
