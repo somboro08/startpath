@@ -42,7 +42,7 @@ Map<String, dynamic> encodeEntity(Object value) {
   if (value is Need) {
     return {'id': value.id, 'parentType': value.parentType.name, 'parentId': value.parentId,
       'category': value.category.name, 'label': value.label, 'status': value.status.name,
-      'ownerId': value.ownerId, 'howToObtain': value.howToObtain, 'dueDate': _iso(value.dueDate), 'dependsOnTaskIds': value.dependsOnTaskIds};
+      'ownerId': value.ownerId, 'howToObtain': value.howToObtain, 'dueDate': _iso(value.dueDate)};
   }
   if (value is Task) {
     return {'id': value.id, 'stageId': value.stageId, 'initiativeId': value.initiativeId,
@@ -50,7 +50,7 @@ Map<String, dynamic> encodeEntity(Object value) {
       'status': value.status.name, 'origin': value.origin.name,
       'estimateMinutes': value.estimateMinutes, 'weekStart': _iso(value.weekStart),
       'blockedReason': value.blockedReason, 'priority': value.priority.name,
-      'dueDate': _iso(value.dueDate)};
+      'dueDate': _iso(value.dueDate), 'dependsOnTaskIds': value.dependsOnTaskIds};
   }
   if (value is Commitment) {
     return {'id': value.id, 'memberId': value.memberId, 'weekStart': _iso(value.weekStart),
@@ -144,8 +144,7 @@ Object decodeEntity(String type, String payload) {
         label: j['label'] as String,
         status: _enum(NeedStatus.values, j['status'], NeedStatus.missing),
         ownerId: j['ownerId'] as String?, howToObtain: j['howToObtain'] as String?,
-        dueDate: _date(j['dueDate']),
-        dependsOnTaskIds: _strings(j['dependsOnTaskIds']));
+        dueDate: _date(j['dueDate']));
     case 'task':
       return Task(id: j['id'] as String, stageId: j['stageId'] as String,
         initiativeId: j['initiativeId'] as String?, assigneeId: j['assigneeId'] as String?,
