@@ -227,6 +227,14 @@ void main() {
         currency: 'XOF',
         occurredAt: DateTime.utc(2026, 12, 22),
       ));
+      await DriftJournalRepository(fileDatabase).add(JournalEntry(
+        id: 'persisted-journal',
+        projectId: project.id,
+        kind: JournalKind.decision,
+        title: 'Décision persistée',
+        summary: 'Test de réouverture',
+        occurredAt: DateTime.utc(2026, 12, 22),
+      ));
       await fileDatabase.close();
 
       fileDatabase = LocalDatabase(NativeDatabase(file));
@@ -237,6 +245,13 @@ void main() {
                 .first)
             .map((item) => item.id),
         ['persisted-transaction'],
+      );
+      expect(
+        (await DriftJournalRepository(fileDatabase)
+                .watchByProject(project.id)
+                .first)
+            .map((item) => item.id),
+        ['persisted-journal'],
       );
     } finally {
       await fileDatabase.close();
