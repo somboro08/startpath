@@ -191,6 +191,18 @@ final dossierRepositoryProvider = Provider<DossierRepository>((ref) {
   return MemoryDossierRepository(ref.watch(memoryStoreProvider));
 });
 
+final workshopRepositoryProvider = Provider<WorkshopRepository>((ref) {
+  final db = _appDb;
+  if (db != null) return DriftWorkshopRepository(db);
+  return MemoryWorkshopRepository(ref.watch(memoryStoreProvider));
+});
+
+final projectMemoryRepositoryProvider = Provider<ProjectMemoryRepository>((ref) {
+  final db = _appDb;
+  if (db != null) return DriftProjectMemoryRepository(db);
+  return MemoryProjectMemoryRepository(ref.watch(memoryStoreProvider));
+});
+
 final transactionRepositoryProvider = Provider<TransactionRepository>((ref) {
   final db = _appDb;
   if (db != null) return DriftTransactionRepository(db);
