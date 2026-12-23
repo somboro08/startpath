@@ -28,10 +28,12 @@ tombstone local, afin qu'une future synchronisation puisse répliquer l'action.
 Les anciens payloads restent lisibles : les nouveaux champs facultatifs
 reçoivent des valeurs par défaut lors du décodage.
 
-Les métadonnées de version ne signifient pas que le contenu binaire du fichier
-est déjà importé ou stocké dans un coffre documentaire. Les champs de chemin
-et d'empreinte préparent ce branchement sans prétendre fournir un stockage de
-fichiers qui n'est pas encore configuré.
+Chaque nouvelle version peut importer un fichier (limite actuelle : 50 Mo).
+Le contenu est copié dans le répertoire Application Support, sous
+`Pilotage/documents/<project>/<document>/`, avec un nom de stockage unique.
+Le chemin relatif, le nom original, le type MIME, la taille et l'empreinte
+SHA-256 sont conservés dans la version. Le fichier est donc disponible hors
+ligne sur cet appareil ; il n'est pas encore répliqué vers un serveur distant.
 
 ## File locale et reprises
 
