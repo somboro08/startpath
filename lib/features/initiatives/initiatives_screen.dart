@@ -328,7 +328,8 @@ class _InitiativesScreenState extends ConsumerState<InitiativesScreen> {
 
                 var list = iniSnap.data!
                     .where((initiative) => stageIds.contains(initiative.stageId))
-                    .toList();
+                    .toList()
+                  ..sort((a, b) => b.evaluationScore.compareTo(a.evaluationScore));
                 if (_statusFilter != null) {
                   list = list
                       .where((i) => i.status == _statusFilter)
