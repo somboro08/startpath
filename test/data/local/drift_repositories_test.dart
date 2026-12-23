@@ -150,6 +150,32 @@ void main() {
     expect(await repository.watchAll().first, containsAll([first, second, legacy]));
   });
 
+  test('contacts, documents, pitches and dossiers are isolated by project', () async {
+    final now = DateTime.utc(2026, 12, 22);
+    final contactRepo = DriftContactRepository(database);
+    final documentRepo = DriftDocumentRepository(database);
+    final pitchRepo = DriftPitchRepository(database);
+    final dossierRepo = DriftDossierRepository(database);
+
+    await contactRepo.save(Contact(id: 'contact-a', projectId: 'a', name: 'A', status: ContactStatus.engaged));
+    await contactRepo.save(Contact(id: 'contact-b', projectId: 'b', name: 'B', status: ContactStatus.engaged));
+    await documentRepo.save(Document(id: 'doc-a', projectId: 'a', name: 'A', kind: 'pdf', versions: const [], recipients: const [], createdBy: 'test'));
+    await documentRepo.save(Document(id: 'doc-b', projectId: 'b', name: 'B', kind: 'pdf', versions: const [], recipients: const [], createdBy: 'test'));
+    await pitchRepo.save(Pitch(id: 'pitch-a', projectId: 'a', kind: PitchKind.jury, durationSeconds: 90, versions: const []));
+    await pitchRepo.save(Pitch(id: 'pitch-b', projectId: 'b', kind: PitchKind.jury, durationSeconds: 90, versions: const []));
+    await dossierRepo.save(Dossier(id: 'dossier-a', projectId: 'a', kind: DossierKind.grant, targetName: 'A', deadline: now, sections: const {}, sourceEntries: const []));
+    await dossierRepo.save(Dossier(id: 'dossier-b', projectId: 'b', kind: DossierKind.grant, targetName: 'B', deadline: now, sections: const {}, sourceEntries: const []));
+
+    expect((await contactRepo.watchByProject('a').first).map((v) => v.id), ['contact-a']);
+    expect((await documentRepo.watchByProject('a').first).map((v) => v.id), ['doc-a']);
+    expect((await pitchRepo.watchByProject('a').first).map((v) => v.id), ['pitch-a']);
+    expect((await dossierRepo.watchByProject('a').first).map((v) => v.id), ['dossier-a']);
+    expect((await contactRepo.watchByProject('b').first).map((v) => v.id), ['contact-b']);
+    expect((await documentRepo.watchByProject('b').first).map((v) => v.id), ['doc-b']);
+    expect((await pitchRepo.watchByProject('b').first).map((v) => v.id), ['pitch-b']);
+    expect((await dossierRepo.watchByProject('b').first).map((v) => v.id), ['dossier-b']);
+  });
+
   test('local writes are queued for future synchronization', () async {
     final project = Project(
       id: 'project-queue',
