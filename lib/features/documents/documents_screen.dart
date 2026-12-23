@@ -1,3 +1,9 @@
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -106,42 +112,82 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
   }
 
   Future<void> _addVersion(Document document) async {
+    final picked = await FilePicker.platform.pickFiles(
+      type: FileType.any,
+      allowMultiple: false,
+      withData: true,
+    );
+    if (picked == null || picked.files.isEmpty || !mounted) return;
+    final selected = picked.files.single;
+    final bytes = selected.bytes;
+    if (bytes == null || bytes.isEmpty) {
+      AppToast.show(context, message: 'Impossible de lire ce fichier.');
+      return;
+    }
+    if (bytes.length > 50 * 1024 * 1024) {
+      AppToast.show(context, message: 'La taille maximale autorisée est de 50 Mo.');
+      return;
+    }
+
     final labelCtrl = TextEditingController(text: 'v${document.versions.length + 1}');
-    final fileCtrl = TextEditingController();
-    final mimeCtrl = TextEditingController();
     final notesCtrl = TextEditingController();
-    final result = await showDialog<bool>(
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Nouvelle version'),
-        content: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: labelCtrl, decoration: const InputDecoration(labelText: 'Libellé de version')),
-            TextField(controller: fileCtrl, decoration: const InputDecoration(labelText: 'Nom du fichier (facultatif)')),
-            TextField(controller: mimeCtrl, decoration: const InputDecoration(labelText: 'Type MIME (facultatif)')),
-            TextField(controller: notesCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Notes de version')),
-          ]),
-        ),
+        title: const Text('Enregistrer une version'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(selected.name, style: AppText.ui),
+          const SizedBox(height: 4),
+          Text('${(bytes.length / 1024).toStringAsFixed(1)} Ko', style: AppText.caption),
+          const SizedBox(height: 12),
+          TextField(controller: labelCtrl, decoration: const InputDecoration(labelText: 'Libellé de version')),
+          TextField(controller: notesCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Notes de version')),
+        ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Enregistrer')),
         ],
       ),
     );
-    if (result == true && labelCtrl.text.trim().isNotEmpty) {
+    if (confirmed != true || labelCtrl.text.trim().isEmpty || !mounted) {
+      labelCtrl.dispose();
+      notesCtrl.dispose();
+      return;
+    }
+
+    try {
+      final support = await getApplicationSupportDirectory();
+      final projectFolder = document.projectId ?? 'unassigned';
+      final relativeFolder = p.join('Pilotage', 'documents', projectFolder, document.id);
+      final targetDirectory = Directory(p.join(support.path, relativeFolder));
+      await targetDirectory.create(recursive: true);
+      final versionId = _uuid.v4();
+      final safeFileName = p.basename(selected.name).replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+      final storedName = '${versionId}_${safeFileName.isEmpty ? 'document' : safeFileName}';
+      final target = File(p.join(targetDirectory.path, storedName));
+      await target.writeAsBytes(bytes, flush: true);
       final now = ref.read(clockProvider).now();
       final version = DocumentVersion(
-        id: _uuid.v4(), createdAt: now, label: labelCtrl.text.trim(),
-        fileName: fileCtrl.text.trim().isEmpty ? null : fileCtrl.text.trim(),
-        mimeType: mimeCtrl.text.trim().isEmpty ? null : mimeCtrl.text.trim(),
+        id: versionId,
+        createdAt: now,
+        label: labelCtrl.text.trim(),
+        contentPath: p.join(relativeFolder, storedName),
+        fileName: selected.name,
+        mimeType: _mimeTypeFor(selected.name),
+        sizeBytes: bytes.length,
+        checksum: sha256.convert(bytes).toString(),
         notes: notesCtrl.text.trim().isEmpty ? null : notesCtrl.text.trim(),
       );
       await ref.read(documentRepositoryProvider).save(_copyDocument(
         document, versions: [...document.versions, version], updatedAt: now,
       ));
-      if (mounted) AppToast.show(context, message: 'Version enregistrée');
+      if (mounted) AppToast.show(context, message: 'Fichier ajouté comme nouvelle version');
+    } catch (_) {
+      if (mounted) AppToast.show(context, message: 'Impossible d’enregistrer le fichier localement.');
+    } finally {
+      labelCtrl.dispose();
+      notesCtrl.dispose();
     }
-    labelCtrl.dispose(); fileCtrl.dispose(); mimeCtrl.dispose(); notesCtrl.dispose();
   }
 
   Future<void> _toggleArchive(Document document) async {
@@ -248,6 +294,24 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
 }
 
 List<String> _parseTags(String value) => value.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toSet().toList();
+
+String _mimeTypeFor(String fileName) {
+  switch (p.extension(fileName).toLowerCase()) {
+    case '.pdf': return 'application/pdf';
+    case '.doc': return 'application/msword';
+    case '.docx': return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    case '.xls': return 'application/vnd.ms-excel';
+    case '.xlsx': return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    case '.ppt': return 'application/vnd.ms-powerpoint';
+    case '.pptx': return 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+    case '.png': return 'image/png';
+    case '.jpg':
+    case '.jpeg': return 'image/jpeg';
+    case '.txt': return 'text/plain';
+    case '.csv': return 'text/csv';
+    default: return 'application/octet-stream';
+  }
+}
 
 Document _copyDocument(
   Document source, {
