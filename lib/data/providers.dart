@@ -30,6 +30,11 @@ final exportServiceProvider =
 
 LocalDatabase? _appDb;
 Future<void>? _databaseInitialization;
+Object? _databaseInitializationError;
+
+/// Exposes startup database failures instead of silently presenting an empty
+/// in-memory project catalog as if SQLite contained no projects.
+Object? get databaseInitializationError => _databaseInitializationError;
 
 /// Open and validate the local database before exposing it to repository
 /// providers. A failed candidate is closed and never published globally.
@@ -38,9 +43,15 @@ Future<void> initLocalDatabase({
 }) async {
   final current = _appDb;
   if (current != null) {
-    await current.customSelect('SELECT 1').get();
-    await current.validateIntegrity();
-    return;
+    try {
+      await current.customSelect('SELECT 1').get();
+      await current.validateIntegrity();
+      _databaseInitializationError = null;
+      return;
+    } catch (error) {
+      _databaseInitializationError = error;
+      rethrow;
+    }
   }
 
   final pending = _databaseInitialization;
@@ -55,6 +66,10 @@ Future<void> initLocalDatabase({
   _databaseInitialization = initialization;
   try {
     await initialization;
+    _databaseInitializationError = null;
+  } catch (error) {
+    _databaseInitializationError = error;
+    rethrow;
   } finally {
     _databaseInitialization = null;
   }
