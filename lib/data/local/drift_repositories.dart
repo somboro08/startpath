@@ -265,11 +265,15 @@ class DriftContactRepository extends DriftRepositoryBase
     implements ContactRepository {
   DriftContactRepository(super.db);
   @override
+  Stream<List<Contact>> watchByProject(String id) =>
+      watchRecordsOf<Contact>('contact', parentId: id);
+  @override
   Stream<List<Contact>> watchAll() => watchRecordsOf<Contact>('contact');
   @override
   Future<Contact?> get(String id) => super.readRecord<Contact>('contact', id);
   @override
-  Future<void> save(Contact value) => saveRecord('contact', value.id, value);
+  Future<void> save(Contact value) =>
+      saveRecord('contact', value.id, value, parentId: value.projectId);
   @override
   Future<void> delete(String id) => deleteRecord('contact', id);
 }
@@ -278,10 +282,13 @@ class DriftDocumentRepository extends DriftRepositoryBase
     implements DocumentRepository {
   DriftDocumentRepository(super.db);
   @override
+  Stream<List<Document>> watchByProject(String id) =>
+      watchRecordsOf<Document>('document', parentId: id);
+  @override
   Stream<List<Document>> watchAll() => watchRecordsOf<Document>('document');
   @override
   Future<void> save(Document value) =>
-      saveRecord('document', value.id, value, parentId: value.stageId);
+      saveRecord('document', value.id, value, parentId: value.projectId);
 }
 
 class DriftBmcRepository extends DriftRepositoryBase implements BmcRepository {
