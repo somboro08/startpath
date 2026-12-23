@@ -112,6 +112,9 @@ abstract class DossierRepository {
 }
 
 abstract class TransactionRepository {
+  /// Transactions explicitly owned by [projectId]. Legacy unassigned records
+  /// are intentionally excluded from project views.
+  Stream<List<Transaction>> watchByProject(String projectId);
   Stream<List<Transaction>> watchAll();
   Future<void> save(Transaction tx);
   Future<void> delete(String id);
