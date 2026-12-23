@@ -69,6 +69,7 @@ abstract class ProofRepository {
 }
 
 abstract class JournalRepository {
+  Stream<List<JournalEntry>> watchByProject(String projectId, {int limit = 50, int offset = 0});
   Stream<List<JournalEntry>> watchAll({int limit = 50, int offset = 0});
   Future<void> add(JournalEntry entry);
 }
