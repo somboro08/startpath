@@ -17,6 +17,8 @@ import '../initiatives/initiatives_screen.dart';
 import '../team/team_screen.dart';
 import '../workshops/bmc/bmc_screen.dart';
 import '../workshops/five_whys/five_whys_screen.dart';
+import '../workshops/workshop_archive_screen.dart';
+import '../memory/project_memory_screen.dart';
 import '../settings/settings_screen.dart';
 import '../pitches/pitches_screen.dart';
 import '../dossiers/dossiers_screen.dart';
@@ -123,12 +125,14 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
           TreeNode(id: 'pitches', label: 'Pitchs'),
           TreeNode(id: 'dt', label: 'Design thinking'),
           TreeNode(id: '5w', label: '5 pourquoi'),
+          TreeNode(id: 'workshop_archive', label: 'Sessions enregistrées'),
         ],
       ),
       TreeNode(
           id: 'documents', label: AppStrings.documents, icon: AppIcons.documents),
       TreeNode(id: 'dossiers', label: 'Dossiers', icon: AppIcons.documents),
       TreeNode(id: 'journal', label: AppStrings.journal, icon: AppIcons.journal),
+      TreeNode(id: 'memory', label: 'Mémoire du projet', icon: AppIcons.idea),
       TreeNode(
         id: 'team',
         label: AppStrings.team,
@@ -518,6 +522,8 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
     if (id == 'week' || id == 'ma_semaine') return const WeekScreen();
     if (id == 'documents') return const DocumentsScreen();
     if (id == 'journal') return const JournalScreen();
+    if (id == 'memory') return const ProjectMemoryScreen();
+    if (id == 'workshop_archive') return const WorkshopArchiveScreen();
     if (id == 'team' ||
         id == 'members' ||
         id == 'pact' ||
