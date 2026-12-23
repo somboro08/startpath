@@ -153,6 +153,31 @@ void main() {
     expect(await repository.watchAll().first, containsAll([first, second, legacy]));
   });
 
+  test('journal entries are isolated by project and legacy entries stay unassigned', () async {
+    final repository = DriftJournalRepository(database);
+    final now = DateTime.utc(2026, 12, 22);
+    final first = JournalEntry(
+      id: 'journal-a', projectId: 'a', kind: JournalKind.decision,
+      title: 'Décision A', summary: '', occurredAt: now,
+    );
+    final second = JournalEntry(
+      id: 'journal-b', projectId: 'b', kind: JournalKind.decision,
+      title: 'Décision B', summary: '', occurredAt: now,
+    );
+    final legacy = JournalEntry(
+      id: 'journal-legacy', kind: JournalKind.decision,
+      title: 'Ancienne entrée', summary: '', occurredAt: now,
+    );
+
+    await repository.add(first);
+    await repository.add(second);
+    await repository.add(legacy);
+
+    expect(await repository.watchByProject('a').first, [first]);
+    expect(await repository.watchByProject('b').first, [second]);
+    expect(await repository.watchAll().first, containsAll([first, second, legacy]));
+  });
+
   test('contacts, documents, pitches and dossiers are isolated by project', () async {
     final now = DateTime.utc(2026, 12, 22);
     final contactRepo = DriftContactRepository(database);
