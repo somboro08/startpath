@@ -43,12 +43,15 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
                 return const Failure('Le titre est obligatoire.');
               }
               return Result.guard(() async {
+                final project = await ref.read(projectRepositoryProvider).getCurrent();
+                if (project == null) throw StateError('Aucun projet actif.');
                 final clock = ref.read(clockProvider);
                 await ref.read(journalRepositoryProvider).add(JournalEntry(
                       id: _uuid.v4(),
                       kind: JournalKind.decision,
                       title: title,
                       summary: summaryCtrl.text.trim(),
+                      projectId: project.id,
                       occurredAt: clock.now(),
                     ));
               }, fallback: 'Impossible d\'ajouter l\'entrée.');
@@ -90,8 +93,12 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final projects = ref.watch(projectRepositoryProvider);
+    final journal = ref.watch(journalRepositoryProvider);
     return StreamBuilder<List<JournalEntry>>(
-      stream: ref.watch(journalRepositoryProvider).watchAll(limit: 200),
+      stream: projects.watchCurrent().asyncExpand((project) => project == null
+          ? Stream<List<JournalEntry>>.value(const [])
+          : journal.watchByProject(project.id, limit: 200)),
       builder: (context, snap) {
         if (snap.hasError) {
           return Center(
