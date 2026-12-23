@@ -39,6 +39,7 @@ Future<void> initLocalDatabase({
   final current = _appDb;
   if (current != null) {
     await current.customSelect('SELECT 1').get();
+    await current.validateIntegrity();
     return;
   }
 
