@@ -62,7 +62,7 @@ Map<String, dynamic> encodeEntity(Object value) {
   }
   if (value is JournalEntry) {
     return {'id': value.id, 'kind': value.kind.name, 'title': value.title,
-      'summary': value.summary, 'linkedEntityType': value.linkedEntityType,
+      'summary': value.summary, 'projectId': value.projectId, 'linkedEntityType': value.linkedEntityType,
       'linkedEntityId': value.linkedEntityId, 'occurredAt': _iso(value.occurredAt)};
   }
   if (value is Initiative) {
@@ -163,6 +163,7 @@ Object decodeEntity(String type, String payload) {
       return JournalEntry(id: j['id'] as String,
         kind: _enum(JournalKind.values, j['kind'], JournalKind.decision),
         title: j['title'] as String, summary: j['summary'] as String,
+        projectId: j['projectId'] as String?,
         linkedEntityType: j['linkedEntityType'] as String?,
         linkedEntityId: j['linkedEntityId'] as String?,
         occurredAt: _date(j['occurredAt'])!);
