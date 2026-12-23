@@ -23,6 +23,8 @@ class MemoryStore {
   final pitches = <String, Pitch>{};
   final dossiers = <String, Dossier>{};
   final transactions = <String, Transaction>{};
+  final workshops = <String, WorkshopSession>{};
+  final projectMemory = <String, ProjectMemoryEntry>{};
 
   final _changes = StreamController<DataChangedEvent>.broadcast();
   Stream<DataChangedEvent> get changes => _changes.stream;
@@ -50,6 +52,8 @@ class MemoryStore {
     pitches.clear();
     dossiers.clear();
     transactions.clear();
+    workshops.clear();
+    projectMemory.clear();
   }
 
   void dispose() {
@@ -585,5 +589,69 @@ class MemoryTransactionRepository implements TransactionRepository {
   Future<void> delete(String id) async {
     _store.transactions.remove(id);
     _store.notify('transaction', id);
+  }
+}
+
+class MemoryWorkshopRepository implements WorkshopRepository {
+  MemoryWorkshopRepository(this._store);
+  final MemoryStore _store;
+
+  List<WorkshopSession> _list(String projectId) =>
+      _store.workshops.values.where((v) => v.projectId == projectId).toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+  @override
+  Stream<List<WorkshopSession>> watchByProject(String projectId) async* {
+    yield _list(projectId);
+    await for (final event in _store.changes) {
+      if (event.entityType == 'workshop') yield _list(projectId);
+    }
+  }
+
+  @override
+  Future<WorkshopSession?> get(String id) async => _store.workshops[id];
+
+  @override
+  Future<void> save(WorkshopSession value) async {
+    _store.workshops[value.id] = value;
+    _store.notify('workshop', value.id);
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    _store.workshops.remove(id);
+    _store.notify('workshop', id);
+  }
+}
+
+class MemoryProjectMemoryRepository implements ProjectMemoryRepository {
+  MemoryProjectMemoryRepository(this._store);
+  final MemoryStore _store;
+
+  List<ProjectMemoryEntry> _list(String projectId) =>
+      _store.projectMemory.values.where((v) => v.projectId == projectId).toList()
+        ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+
+  @override
+  Stream<List<ProjectMemoryEntry>> watchByProject(String projectId) async* {
+    yield _list(projectId);
+    await for (final event in _store.changes) {
+      if (event.entityType == 'project_memory') yield _list(projectId);
+    }
+  }
+
+  @override
+  Future<ProjectMemoryEntry?> get(String id) async => _store.projectMemory[id];
+
+  @override
+  Future<void> save(ProjectMemoryEntry value) async {
+    _store.projectMemory[value.id] = value;
+    _store.notify('project_memory', value.id);
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    _store.projectMemory.remove(id);
+    _store.notify('project_memory', id);
   }
 }
