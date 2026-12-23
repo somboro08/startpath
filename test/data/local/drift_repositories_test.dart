@@ -113,6 +113,43 @@ void main() {
         row.deletedAt != null), isTrue);
   });
 
+  test('transactions remain isolated between projects in Drift', () async {
+    final repository = DriftTransactionRepository(database);
+    final now = DateTime.utc(2026, 12, 22);
+
+    final first = Transaction(
+      id: 'tx-project-a',
+      projectId: 'project-a',
+      kind: TransactionKind.income,
+      amountMinor: 15000,
+      currency: 'XOF',
+      occurredAt: now,
+    );
+    final second = Transaction(
+      id: 'tx-project-b',
+      projectId: 'project-b',
+      kind: TransactionKind.expense,
+      amountMinor: 5000,
+      currency: 'XOF',
+      occurredAt: now,
+    );
+    final legacy = Transaction(
+      id: 'tx-unassigned',
+      kind: TransactionKind.expense,
+      amountMinor: 1000,
+      currency: 'XOF',
+      occurredAt: now,
+    );
+
+    await repository.save(first);
+    await repository.save(second);
+    await repository.save(legacy);
+
+    expect(await repository.watchByProject('project-a').first, [first]);
+    expect(await repository.watchByProject('project-b').first, [second]);
+    expect(await repository.watchAll().first, containsAll([first, second, legacy]));
+  });
+
   test('local writes are queued for future synchronization', () async {
     final project = Project(
       id: 'project-queue',
